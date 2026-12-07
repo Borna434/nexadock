@@ -949,6 +949,13 @@ public partial class DockWindow : Window
             return;
         }
 
+        // Tooltips and window previews open just above the bar while the pointer is on it:
+        // keep the last strip instead of bending our own popups into the rim.
+        if (IsMouseOver)
+        {
+            return;
+        }
+
         var glass = Root.TransformToAncestor(this).TransformBounds(new Rect(0, 0, Root.ActualWidth, Root.ActualHeight));
         var scale = _monitor.DpiScale > 0 ? _monitor.DpiScale : 1;
         var x = _bounds.X + (int)Math.Round(glass.X * scale);
@@ -978,9 +985,74 @@ public partial class DockWindow : Window
         // Only touch the bitmap when the strip changed: an unchanged screen costs no re-render.
         if (_stripCapture.Capture(region, _refractionPixels) && !_refractionPixels.AsSpan().SequenceEqual(_refractionShown))
         {
-            _refractionBitmap!.WritePixels(new Int32Rect(0, 0, width, RefractionSourcePixels), _refractionPixels, width * 4, 0);
+            // Blurred, so the rim reads as light bending in the glass, not a pasted strip of screen.
+            _refractionBlurred = SoftStrip(_refractionPixels, width, RefractionSourcePixels, _refractionBlurred);
+            _refractionBitmap!.WritePixels(new Int32Rect(0, 0, width, RefractionSourcePixels), _refractionBlurred, width * 4, 0);
             (_refractionShown, _refractionPixels) = (_refractionPixels, _refractionShown);
         }
+    }
+
+    private byte[] _refractionBlurred = [];
+
+    /// <summary>
+    /// A wide horizontal box blur, and every row pulled towards the strip's average colour, so
+    /// what lies above the bar becomes a soft glow of its colours instead of a sharp mirror image.
+    /// </summary>
+    private static byte[] SoftStrip(byte[] src, int width, int height, byte[] dst)
+    {
+        if (dst.Length != src.Length)
+        {
+            dst = new byte[src.Length];
+        }
+
+        const int Radius = 24;
+        Span<long> avg = stackalloc long[3];
+        Span<long> sum = stackalloc long[3];
+        for (var i = 0; i < src.Length; i += 4)
+        {
+            avg[0] += src[i]; avg[1] += src[i + 1]; avg[2] += src[i + 2];
+        }
+
+        var count = Math.Max(1, src.Length / 4);
+        for (var c = 0; c < 3; c++) avg[c] /= count;
+
+        for (var y = 0; y < height; y++)
+        {
+            var row = y * width * 4;
+            sum.Clear();
+            var n = 0;
+            for (var x = -Radius; x < width + Radius; x++)
+            {
+                var add = x + Radius;
+                if (add < width)
+                {
+                    var p = row + add * 4;
+                    sum[0] += src[p]; sum[1] += src[p + 1]; sum[2] += src[p + 2];
+                    n++;
+                }
+
+                var drop = x - Radius - 1;
+                if (drop >= 0)
+                {
+                    var p = row + drop * 4;
+                    sum[0] -= src[p]; sum[1] -= src[p + 1]; sum[2] -= src[p + 2];
+                    n--;
+                }
+
+                if (x >= 0 && x < width && n > 0)
+                {
+                    var o = row + x * 4;
+                    for (var c = 0; c < 3; c++)
+                    {
+                        dst[o + c] = (byte)((sum[c] / n + avg[c]) / 2);
+                    }
+
+                    dst[o + 3] = 255;
+                }
+            }
+        }
+
+        return dst;
     }
 
     // ---- Pointer light ------------------------------------------------------------------------------
