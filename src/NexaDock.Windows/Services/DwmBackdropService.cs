@@ -19,15 +19,17 @@ public sealed class DwmBackdropService : IBackdropService
 
     private readonly ILogger<DwmBackdropService> _logger;
 
-    public DwmBackdropService(ILogger<DwmBackdropService> logger)
+    public DwmBackdropService(ILogger<DwmBackdropService> logger, ISettingsService? settings = null)
     {
         _logger = logger;
         var build = Environment.OSVersion.Version.Build;
         var supported = OperatingSystem.IsWindowsVersionAtLeast(10, 0, MinimumBuild);
-        var forcedFallback = string.Equals(Environment.GetEnvironmentVariable(OverrideVariable), "fallback", StringComparison.OrdinalIgnoreCase);
+        var forcedByVariable = string.Equals(Environment.GetEnvironmentVariable(OverrideVariable), "fallback", StringComparison.OrdinalIgnoreCase);
+        var blurOff = settings?.Current.BackgroundBlur == false;
+        var forcedFallback = forcedByVariable || blurOff;
 
         var description = forcedFallback
-            ? "Translucent fallback (forced via NEXADOCK_BACKDROP)"
+            ? blurOff ? "Translucent glass (background blur turned off in Settings)" : "Translucent fallback (forced via NEXADOCK_BACKDROP)"
             : supported
                 ? $"Native acrylic backdrop (DWM, build {build})"
                 : $"Translucent fallback — system backdrop needs build {MinimumBuild}+, found {build}";

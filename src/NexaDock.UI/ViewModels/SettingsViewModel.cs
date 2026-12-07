@@ -231,6 +231,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
     [ObservableProperty] private double _edgeOffset;
     [ObservableProperty] private bool _reducedMotion;
     [ObservableProperty] private bool _liquidRefraction;
+    [ObservableProperty] private bool _backgroundBlur = true;
     [ObservableProperty] private bool _accentFromWallpaper;
 
     partial void OnAccentFromWallpaperChanged(bool value) => Apply(s => s with { AccentFromWallpaper = value });
@@ -295,6 +296,19 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
     partial void OnReducedMotionChanged(bool value) => Apply(s => s with { ReducedMotion = value });
 
     partial void OnLiquidRefractionChanged(bool value) => Apply(s => s with { LiquidRefraction = value });
+
+    /// <summary>Windows decide their backdrop when they are created, so NexaDock restarts to switch.</summary>
+    partial void OnBackgroundBlurChanged(bool value)
+    {
+        if (_syncing || _settings.Current.BackgroundBlur == value)
+        {
+            return;
+        }
+
+        Apply(s => s with { BackgroundBlur = value });
+        _settings.Flush();
+        _shell.Restart();
+    }
     partial void OnUse24HourClockChanged(bool value) => Apply(s => s with { Use24HourClock = value });
     partial void OnReplaceTaskbarChanged(bool value) => Apply(s => s with { ReplaceTaskbar = value });
     partial void OnHideInFullscreenChanged(bool value) => Apply(s => s with { HideInFullscreen = value });
@@ -563,6 +577,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
             EdgeOffset = s.EdgeOffset;
             ReducedMotion = s.ReducedMotion;
             LiquidRefraction = s.LiquidRefraction;
+            BackgroundBlur = s.BackgroundBlur;
             AccentFromWallpaper = s.AccentFromWallpaper;
             ClipboardHistory = s.ClipboardHistory;
             ClipboardHotkey = s.ClipboardHotkey;

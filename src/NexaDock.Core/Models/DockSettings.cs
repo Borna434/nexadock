@@ -105,6 +105,13 @@ public sealed record DockSettings
     /// </summary>
     public bool LiquidRefraction { get; init; }
 
+    /// <summary>
+    /// Blur what lies behind the bar with Windows' own effect. Off: the bar paints its own translucent
+    /// glass, for PCs where Windows shows the blur unreliably (black or see-through at random).
+    /// Read when NexaDock starts, so changing it restarts the app.
+    /// </summary>
+    public bool BackgroundBlur { get; init; } = true;
+
     /// <summary>Take the accent colour from the desktop wallpaper instead of the style.</summary>
     public bool AccentFromWallpaper { get; init; } = true;
 
@@ -193,6 +200,7 @@ public sealed record DockSettings
         && Opacity.Equals(other.Opacity)
         && ReducedMotion == other.ReducedMotion
         && LiquidRefraction == other.LiquidRefraction
+        && BackgroundBlur == other.BackgroundBlur
         && AccentFromWallpaper == other.AccentFromWallpaper
         && LauncherHotkey == other.LauncherHotkey
         && ClipboardHistory == other.ClipboardHistory
