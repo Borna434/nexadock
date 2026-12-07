@@ -249,7 +249,7 @@ public partial class DockWindow : Window
         ThemeResources.Apply(_preview.Resources, _viewModel.CardBrushes, _viewModel.Metrics, _viewModel.Spacing);
         _card.ApplyChrome(_viewModel.IsDarkTheme, _viewModel.ReducedMotion);
         var light = _viewModel.Brushes.LightColor;
-        PointerLightInner.Color = GlassBrushes.WithAlpha(light, _viewModel.IsDarkTheme ? 0.14 : 0.40);
+        PointerLightInner.Color = GlassBrushes.WithAlpha(light, _viewModel.IsDarkTheme ? 0.07 : 0.22);
         PointerLightOuter.Color = GlassBrushes.WithAlpha(light, 0);
         _preview.ApplyChrome(_viewModel.IsDarkTheme);
 

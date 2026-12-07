@@ -65,8 +65,9 @@ public sealed class GlassBrushes
             },
         };
 
-        // Upper "liquid" sheen with a soft horizon, like light caught on curved glass.
-        var sheenStrength = dark ? 0.16 : 0.5;
+        // Light caught on curved glass: brightest at the top edge, fading smoothly over the whole
+        // height. No horizon: a hard stop part-way down reads as a separate band on the bar.
+        var sheenStrength = dark ? 0.10 : 0.35;
         var sheen = new LinearGradientBrush
         {
             StartPoint = new Point(0, 0),
@@ -74,8 +75,7 @@ public sealed class GlassBrushes
             GradientStops =
             {
                 new GradientStop(WithAlpha(highlight, sheenStrength), 0),
-                new GradientStop(WithAlpha(highlight, sheenStrength * 0.3), 0.45),
-                new GradientStop(WithAlpha(highlight, 0), 0.6),
+                new GradientStop(WithAlpha(highlight, sheenStrength * 0.35), 0.4),
                 new GradientStop(WithAlpha(highlight, 0), 1),
             },
         };
