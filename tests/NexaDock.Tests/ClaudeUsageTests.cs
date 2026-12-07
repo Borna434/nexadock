@@ -184,3 +184,32 @@ public class ClaudeLimitsClientTests
         Assert.Null(ClaudeLimitsClient.Parse("""{"error":{"type":"authentication_error"}}""", Now));
     }
 }
+
+public class ClaudeCredentialsTests
+{
+    [Fact]
+    public void Refresh_response_updates_tokens_and_keeps_other_fields()
+    {
+        var oauth = System.Text.Json.Nodes.JsonNode.Parse(
+            """{"accessToken":"old","refreshToken":"r1","expiresAt":1,"scopes":["a"],"subscriptionType":"pro"}""")!.AsObject();
+        var response = System.Text.Json.Nodes.JsonNode.Parse(
+            """{"access_token":"new","refresh_token":"r2","expires_in":3600,"scope":"a b"}""")!.AsObject();
+        var now = new DateTimeOffset(2026, 12, 8, 0, 0, 0, TimeSpan.Zero);
+
+        ClaudeCredentials.Apply(oauth, response, now);
+
+        Assert.Equal("new", (string?)oauth["accessToken"]);
+        Assert.Equal("r2", (string?)oauth["refreshToken"]);
+        Assert.Equal(now.AddHours(1).ToUnixTimeMilliseconds(), (long)oauth["expiresAt"]!);
+        Assert.Equal(2, oauth["scopes"]!.AsArray().Count);
+        Assert.Equal("pro", (string?)oauth["subscriptionType"]);
+    }
+
+    [Fact]
+    public void Refresh_without_new_refresh_token_keeps_the_old_one()
+    {
+        var oauth = System.Text.Json.Nodes.JsonNode.Parse("""{"accessToken":"old","refreshToken":"r1"}""")!.AsObject();
+        ClaudeCredentials.Apply(oauth, System.Text.Json.Nodes.JsonNode.Parse("""{"access_token":"new","expires_in":60}""")!.AsObject(), DateTimeOffset.UtcNow);
+        Assert.Equal("r1", (string?)oauth["refreshToken"]);
+    }
+}

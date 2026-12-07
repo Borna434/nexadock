@@ -10,9 +10,8 @@ namespace NexaDock.Infrastructure.Usage;
 
 /// <summary>
 /// Asks Claude for the plan limits, the same numbers Claude Code's /usage and the Claude app show.
-/// Uses the access token Claude Code stores in <c>.credentials.json</c>; the file is only read,
-/// never changed, and the token is sent only to api.anthropic.com. An expired token is not
-/// refreshed here: Claude Code refreshes it the next time it runs.
+/// Uses the sign-in Claude Code stores in <c>.credentials.json</c>, refreshing it when it has
+/// expired (see <see cref="ClaudeCredentials"/>). Tokens are sent only to Anthropic.
 /// </summary>
 public sealed class ClaudeLimitsClient : IClaudeLimitsSource
 {
@@ -39,17 +38,22 @@ public sealed class ClaudeLimitsClient : IClaudeLimitsSource
                 return cached;
             }
 
-            var token = ReadToken();
+            var token = await ClaudeCredentials.GetAccessTokenAsync(Http, force: false, cancellationToken).ConfigureAwait(false);
             if (token is null)
             {
                 return _last = null;
             }
 
-            using var request = new HttpRequestMessage(HttpMethod.Get, Endpoint);
-            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-            request.Headers.Add("anthropic-beta", "oauth-2025-04-20");
-            request.Headers.UserAgent.ParseAdd("NexaDock");
-            using var response = await Http.SendAsync(request, cancellationToken).ConfigureAwait(false);
+            var response = await SendAsync(token, cancellationToken).ConfigureAwait(false);
+            if (response.StatusCode == System.Net.HttpStatusCode.Unauthorized)
+            {
+                // Signed out or revoked elsewhere since the token was stored: refresh once and retry.
+                response.Dispose();
+                token = await ClaudeCredentials.GetAccessTokenAsync(Http, force: true, cancellationToken).ConfigureAwait(false);
+                response = await SendAsync(token!, cancellationToken).ConfigureAwait(false);
+            }
+
+            using var _ = response;
             if (!response.IsSuccessStatusCode)
             {
                 _logger.LogInformation("Claude plan limits: HTTP {Status}", (int)response.StatusCode);
@@ -102,38 +106,12 @@ public sealed class ClaudeLimitsClient : IClaudeLimitsSource
         return new PlanLimit(Math.Clamp(u.GetDouble(), 0, 100), resets);
     }
 
-    /// <summary>The access token from Claude Code's credentials file, or null when missing or expired.</summary>
-    private static string? ReadToken()
+    private static Task<HttpResponseMessage> SendAsync(string token, CancellationToken cancellationToken)
     {
-        foreach (var dir in ConfigDirs())
-        {
-            var path = Path.Combine(dir, ".credentials.json");
-            if (!File.Exists(path))
-            {
-                continue;
-            }
-
-            using var doc = JsonDocument.Parse(File.ReadAllText(path));
-            if (!doc.RootElement.TryGetProperty("claudeAiOauth", out var oauth) || oauth.ValueKind != JsonValueKind.Object)
-            {
-                continue;
-            }
-
-            if (oauth.TryGetProperty("expiresAt", out var exp) && exp.ValueKind == JsonValueKind.Number
-                && DateTimeOffset.FromUnixTimeMilliseconds(exp.GetInt64()) <= DateTimeOffset.UtcNow)
-            {
-                continue;
-            }
-
-            if (oauth.TryGetProperty("accessToken", out var t) && t.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(t.GetString()))
-            {
-                return t.GetString();
-            }
-        }
-
-        return null;
+        var request = new HttpRequestMessage(HttpMethod.Get, Endpoint);
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        request.Headers.Add("anthropic-beta", "oauth-2025-04-20");
+        request.Headers.UserAgent.ParseAdd("NexaDock");
+        return Http.SendAsync(request, cancellationToken);
     }
-
-    private static IEnumerable<string> ConfigDirs() =>
-        ClaudeLogReader.DefaultRoots().Select(p => Path.GetDirectoryName(p)!).Distinct(StringComparer.OrdinalIgnoreCase);
 }
