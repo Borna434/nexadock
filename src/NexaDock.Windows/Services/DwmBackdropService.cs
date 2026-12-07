@@ -72,6 +72,12 @@ public sealed class DwmBackdropService : IBackdropService
         var border = unchecked((int)DWMWA_COLOR_NONE);
         DwmSetWindowAttribute(hwnd, DWMWA_BORDER_COLOR, ref border, sizeof(int));
 
+        if (options.Steady && hrFrame >= 0 && TryAccentBlur(hwnd))
+        {
+            _logger.LogInformation("Applied steady blur (accent policy).");
+            return true;
+        }
+
         var backdrop = DWMSBT_TRANSIENTWINDOW;
         var hr = DwmSetWindowAttribute(hwnd, DWMWA_SYSTEMBACKDROP_TYPE, ref backdrop, sizeof(int));
 
@@ -84,6 +90,65 @@ public sealed class DwmBackdropService : IBackdropService
         _logger.LogInformation("Applied DWM acrylic backdrop.");
         return true;
     }
+
+    /// <summary>
+    /// The blur tools like TranslucentTB put behind the taskbar: unlike the system backdrop it
+    /// stays on whether or not the window is active. Plain blur-behind: the acrylic accent renders
+    /// black under the bar's extended frame. The bar paints its own tint over it.
+    /// </summary>
+    private bool TryAccentBlur(IntPtr hwnd)
+    {
+        var none = DWMSBT_NONE;
+        DwmSetWindowAttribute(hwnd, DWMWA_SYSTEMBACKDROP_TYPE, ref none, sizeof(int));
+
+        var accent = new AccentPolicy { AccentState = ACCENT_ENABLE_BLURBEHIND, AccentFlags = 0, GradientColor = 0 };
+        var size = Marshal.SizeOf<AccentPolicy>();
+        var ptr = Marshal.AllocHGlobal(size);
+        try
+        {
+            Marshal.StructureToPtr(accent, ptr, false);
+            var data = new WindowCompositionAttributeData { Attribute = WCA_ACCENT_POLICY, Data = ptr, SizeOfData = size };
+            if (SetWindowCompositionAttribute(hwnd, ref data))
+            {
+                return true;
+            }
+        }
+        catch (EntryPointNotFoundException)
+        {
+        }
+        finally
+        {
+            Marshal.FreeHGlobal(ptr);
+        }
+
+        _logger.LogWarning("Accent blur unavailable; using the system backdrop.");
+        return false;
+    }
+
+    private const int DWMSBT_NONE = 1;
+    private const int WCA_ACCENT_POLICY = 19;
+    private const int ACCENT_ENABLE_BLURBEHIND = 3;
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct AccentPolicy
+    {
+        public int AccentState;
+        public int AccentFlags;
+        public uint GradientColor;
+        public int AnimationId;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct WindowCompositionAttributeData
+    {
+        public int Attribute;
+        public IntPtr Data;
+        public int SizeOfData;
+    }
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool SetWindowCompositionAttribute(IntPtr hwnd, ref WindowCompositionAttributeData data);
 
     public void SetDarkMode(IntPtr hwnd, bool dark)
     {

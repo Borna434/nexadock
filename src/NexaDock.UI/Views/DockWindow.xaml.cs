@@ -186,7 +186,7 @@ public partial class DockWindow : Window
             }
 
             _lastDark = _viewModel.IsDarkTheme;
-            if (!_backdrop.TryApply(_hwnd, new BackdropOptions(_lastDark)))
+            if (!_backdrop.TryApply(_hwnd, new BackdropOptions(_lastDark, Steady: true)))
             {
                 _logger.LogWarning("Native backdrop unavailable at runtime; using painted surface.");
                 _viewModel.SetBackdrop(BackdropKind.TranslucentFallback);

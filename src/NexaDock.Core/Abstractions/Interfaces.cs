@@ -70,7 +70,9 @@ public interface IDockPositioner
 
 public sealed record BackdropCapabilities(bool SupportsSystemBackdrop, int OsBuild, string Description);
 
-public sealed record BackdropOptions(bool DarkMode);
+/// <param name="Steady">The blur must never switch itself off (the bar). Windows' system backdrop falls
+/// back to a flat colour when it judges the window inactive, which the never-activated bar always is.</param>
+public sealed record BackdropOptions(bool DarkMode, bool Steady = false);
 
 /// <summary>Native backdrop support (DWM system backdrop on Windows 11 22H2+).</summary>
 public interface IBackdropService
