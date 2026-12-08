@@ -232,6 +232,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
     [ObservableProperty] private bool _reducedMotion;
     [ObservableProperty] private bool _liquidRefraction;
     [ObservableProperty] private bool _backgroundBlur = true;
+    [ObservableProperty] private bool _sameBarOnEveryDisplay = true;
     [ObservableProperty] private bool _accentFromWallpaper;
 
     partial void OnAccentFromWallpaperChanged(bool value) => Apply(s => s with { AccentFromWallpaper = value });
@@ -296,6 +297,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
     partial void OnReducedMotionChanged(bool value) => Apply(s => s with { ReducedMotion = value });
 
     partial void OnLiquidRefractionChanged(bool value) => Apply(s => s with { LiquidRefraction = value });
+    partial void OnSameBarOnEveryDisplayChanged(bool value) => Apply(s => s with { SameBarOnEveryDisplay = value });
 
     /// <summary>Windows decide their backdrop when they are created, so NexaDock restarts to switch.</summary>
     partial void OnBackgroundBlurChanged(bool value)
@@ -578,6 +580,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
             ReducedMotion = s.ReducedMotion;
             LiquidRefraction = s.LiquidRefraction;
             BackgroundBlur = s.BackgroundBlur;
+            SameBarOnEveryDisplay = s.SameBarOnEveryDisplay;
             AccentFromWallpaper = s.AccentFromWallpaper;
             ClipboardHistory = s.ClipboardHistory;
             ClipboardHotkey = s.ClipboardHotkey;

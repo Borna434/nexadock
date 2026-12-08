@@ -64,7 +64,9 @@ public sealed partial class AppsWidget : WidgetViewModel
     {
         _iconDip = NexaDock.Core.Layout.DockMetrics.For(settings.Size).IconSize;
         UpdateIconSize();
-        if (!settings.Shortcuts.SequenceEqual(_pinned))
+        var sameChanged = settings.SameBarOnEveryDisplay != _sameEverywhere;
+        _sameEverywhere = settings.SameBarOnEveryDisplay;
+        if (!settings.Shortcuts.SequenceEqual(_pinned) || sameChanged)
         {
             _pinned = settings.Shortcuts;
             Rebuild();
@@ -114,15 +116,17 @@ public sealed partial class AppsWidget : WidgetViewModel
 
     private System.Windows.Threading.DispatcherTimer? _displayWatch;
     private HashSet<IntPtr> _shownHere = [];
+    private bool _sameEverywhere = true;
 
     private void OnWindowsChanged(object? sender, EventArgs e) => Rebuild();
 
     /// <summary>
-    /// On a secondary display's bar only the windows open on that display are listed (pinned apps
-    /// are on every bar), like the "taskbar where the window is open" option of Windows.
+    /// Every bar lists every open app, unless the bars are set to differ: then a secondary display's
+    /// bar lists only the windows open on that display (pinned apps are on every bar), like the
+    /// "taskbar where the window is open" option of Windows.
     /// </summary>
     private IReadOnlyList<TrackedWindow> WindowsHere() =>
-        Display is null
+        Display is null || _sameEverywhere
             ? _tracker.Windows
             : _tracker.Windows.Where(w => string.Equals(_tracker.GetMonitorDeviceName(w.Handle), Display, StringComparison.OrdinalIgnoreCase)).ToList();
 

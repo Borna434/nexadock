@@ -112,6 +112,12 @@ public sealed record DockSettings
     /// </summary>
     public bool BackgroundBlur { get; init; } = true;
 
+    /// <summary>
+    /// Every display's bar is the same as the main bar: the same widgets and every open app. Off:
+    /// a secondary bar has its own widgets and lists only the windows open on its display.
+    /// </summary>
+    public bool SameBarOnEveryDisplay { get; init; } = true;
+
     /// <summary>Take the accent colour from the desktop wallpaper instead of the style.</summary>
     public bool AccentFromWallpaper { get; init; } = true;
 
@@ -201,6 +207,7 @@ public sealed record DockSettings
         && ReducedMotion == other.ReducedMotion
         && LiquidRefraction == other.LiquidRefraction
         && BackgroundBlur == other.BackgroundBlur
+        && SameBarOnEveryDisplay == other.SameBarOnEveryDisplay
         && AccentFromWallpaper == other.AccentFromWallpaper
         && LauncherHotkey == other.LauncherHotkey
         && ClipboardHistory == other.ClipboardHistory

@@ -61,6 +61,7 @@ public static class SettingsSerializer
                 ReducedMotion = ReadBool(root, nameof(DockSettings.ReducedMotion)) ?? d.ReducedMotion,
                 LiquidRefraction = ReadBool(root, nameof(DockSettings.LiquidRefraction)) ?? d.LiquidRefraction,
                 BackgroundBlur = ReadBool(root, nameof(DockSettings.BackgroundBlur)) ?? d.BackgroundBlur,
+                SameBarOnEveryDisplay = ReadBool(root, nameof(DockSettings.SameBarOnEveryDisplay)) ?? d.SameBarOnEveryDisplay,
                 AccentFromWallpaper = ReadBool(root, nameof(DockSettings.AccentFromWallpaper)) ?? d.AccentFromWallpaper,
                 LauncherHotkey = ReadEnum(root, nameof(DockSettings.LauncherHotkey), d.LauncherHotkey),
                 ClipboardHistory = ReadBool(root, nameof(DockSettings.ClipboardHistory)) ?? d.ClipboardHistory,
