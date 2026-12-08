@@ -55,6 +55,35 @@ public interface IGoogleCalendarService
     Task<IReadOnlyList<CalendarEvent>> GetEventsAsync(GoogleCalendarInfo calendar, DateTimeOffset from, DateTimeOffset to, CancellationToken cancellationToken);
 }
 
+/// <summary>
+/// Outlook (Microsoft account, Outlook.com or Microsoft 365) through Microsoft Graph, read-only.
+/// The app registration (its client ID) is the user's own, created once in Microsoft Entra.
+/// Calendars are described with <see cref="GoogleCalendarInfo"/> (the same shape).
+/// </summary>
+public interface IOutlookCalendarService
+{
+    bool HasClient { get; }
+
+    string? ClientId { get; }
+
+    bool IsSignedIn { get; }
+
+    string? AccountEmail { get; }
+
+    void SetClient(string clientId);
+
+    void ClearClient();
+
+    /// <summary>Opens Microsoft's sign-in in the browser and waits for the user to approve.</summary>
+    Task SignInAsync(Action<string> openBrowser, CancellationToken cancellationToken);
+
+    Task SignOutAsync();
+
+    Task<IReadOnlyList<GoogleCalendarInfo>> GetCalendarsAsync(CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<CalendarEvent>> GetEventsAsync(GoogleCalendarInfo calendar, DateTimeOffset from, DateTimeOffset to, CancellationToken cancellationToken);
+}
+
 /// <summary>Reads events from calendar feeds (iCal / .ics links such as Google Calendar's secret address).</summary>
 public interface ICalendarSource
 {

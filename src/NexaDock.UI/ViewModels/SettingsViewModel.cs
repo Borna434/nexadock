@@ -27,6 +27,56 @@ public sealed partial class ThemeOptionViewModel(ThemePalette palette, Brush pre
 
 public sealed record MonitorOption(string? DeviceName, string Label);
 
+/// <summary>The edge and size picked for the extra bar on one display (0 = like the main bar).</summary>
+public sealed partial class DisplayStyleOption : ObservableObject
+{
+    private readonly Action<DisplayStyleOption> _changed;
+    private bool _loading;
+
+    public DisplayStyleOption(string deviceName, string label, int edgeChoice, int sizeChoice, Action<DisplayStyleOption> changed)
+    {
+        DeviceName = deviceName;
+        Label = label;
+        _changed = changed;
+        _loading = true;
+        EdgeChoice = edgeChoice;
+        SizeChoice = sizeChoice;
+        _loading = false;
+    }
+
+    public string DeviceName { get; }
+
+    public string Label { get; }
+
+    public IReadOnlyList<string> EdgeChoices { get; } =
+        [Loc.T("display.likeMain"), Loc.T("position.bottom"), Loc.T("position.top")];
+
+    public IReadOnlyList<string> SizeChoices { get; } = [Loc.T("display.likeMain"), "S", "M", "L"];
+
+    [ObservableProperty] private int _edgeChoice;
+    [ObservableProperty] private int _sizeChoice;
+
+    partial void OnEdgeChoiceChanged(int value)
+    {
+        if (!_loading)
+        {
+            _changed(this);
+        }
+    }
+
+    partial void OnSizeChoiceChanged(int value)
+    {
+        if (!_loading)
+        {
+            _changed(this);
+        }
+    }
+
+    public DockEdge? Edge => EdgeChoice switch { 1 => DockEdge.Bottom, 2 => DockEdge.Top, _ => null };
+
+    public DockSizePreset? Size => SizeChoice switch { 1 => DockSizePreset.Small, 2 => DockSizePreset.Medium, 3 => DockSizePreset.Large, _ => null };
+}
+
 public sealed partial class ShortcutEditorItem(DockShortcut shortcut, ImageSource? icon) : ObservableObject
 {
     public DockShortcut Shortcut { get; } = shortcut;
@@ -62,8 +112,10 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         AppDataLocation dataLocation,
         NexaDock.UI.Services.CalendarFeed calendar,
         IKeyValueStore store,
-        NexaDock.UI.Services.UpdateService updates)
+        NexaDock.UI.Services.UpdateService updates,
+        IDiagnostics diagnostics)
     {
+        _diagnostics = diagnostics;
         Updates = updates;
         updates.CheckIfStale();
         Calendar = calendar;
@@ -367,11 +419,34 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
             }
 
             SelectedMonitor = Monitors.FirstOrDefault(m => string.Equals(m.DeviceName, preferred, StringComparison.OrdinalIgnoreCase)) ?? Monitors[0];
+            RefreshDisplayStyles(list);
         }
         finally
         {
             _syncing = wasSyncing;
         }
+    }
+
+    /// <summary>The displays that get an extra bar, each with its own edge and size choice.</summary>
+    public ObservableCollection<DisplayStyleOption> ExtraDisplays { get; } = [];
+
+    public bool HasExtraDisplays => ExtraDisplays.Count > 0;
+
+    private void RefreshDisplayStyles(IReadOnlyList<MonitorInfo> monitors)
+    {
+        var s = _settings.Current;
+        var main = NexaDock.Core.Layout.MonitorSelector.Select(monitors, s.MonitorDeviceName);
+        ExtraDisplays.Clear();
+        foreach (var m in monitors.Where(m => main is null || !string.Equals(m.DeviceName, main.DeviceName, StringComparison.OrdinalIgnoreCase)))
+        {
+            var own = NexaDock.Core.Layout.BarStyles.Find(s, m.DeviceName);
+            var edge = own?.Edge switch { DockEdge.Bottom => 1, DockEdge.Top => 2, _ => 0 };
+            var size = own?.Size switch { DockSizePreset.Small => 1, DockSizePreset.Medium => 2, DockSizePreset.Large => 3, _ => 0 };
+            ExtraDisplays.Add(new DisplayStyleOption(m.DeviceName, m.DisplayLabel, edge, size,
+                o => Apply(x => NexaDock.Core.Layout.BarStyles.With(x, o.DeviceName, o.Edge, o.Size))));
+        }
+
+        OnPropertyChanged(nameof(HasExtraDisplays));
     }
 
     [RelayCommand]
@@ -542,6 +617,48 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         RefreshMonitors();
         StatusText = Loc.T("settings.resetDone");
     }
+
+    private readonly IDiagnostics _diagnostics;
+
+    [ObservableProperty]
+    private string? _reportMessage;
+
+    [RelayCommand]
+    private void CopyDiagnostics()
+    {
+        var s = _settings.Current;
+        var use = _diagnostics.Resources();
+        var monitors = _monitors.GetMonitors();
+        var facts = new List<(string, string)>
+        {
+            ("Version", ProductInfo.Version),
+            ("Windows", Environment.OSVersion.VersionString),
+            ("Glass", _backdrop.Capabilities.Description),
+            ("Background blur", s.BackgroundBlur ? "on" : "off"),
+            ("Graphics tier", (System.Windows.Media.RenderCapability.Tier >> 16).ToString(System.Globalization.CultureInfo.InvariantCulture)),
+            ("Displays", string.Join("; ", monitors.Select(m => $"{m.DeviceName} {m.Bounds.Width}x{m.Bounds.Height} @{m.DpiScale * 100:0}%{(m.IsPrimary ? " primary" : "")}"))),
+            ("Bar", $"{s.Edge}, {s.Size}, same on every display: {s.SameBarOnEveryDisplay}, replaces taskbar: {s.ReplaceTaskbar}"),
+            ("Widgets", string.Join(", ", s.Widgets.Select(w => w.TypeId))),
+            ("Language", s.Language.ToString()),
+            ("Uptime", use.Uptime.ToString(@"d\.hh\:mm", System.Globalization.CultureInfo.InvariantCulture)),
+            ("Memory", $"working set {use.WorkingSetBytes >> 20} MB, private {use.PrivateBytes >> 20} MB, managed {use.ManagedBytes >> 20} MB"),
+            ("Objects", $"handles {use.Handles}, GDI {use.GdiObjects}, USER {use.UserObjects}, threads {use.Threads}"),
+        };
+
+        var report = NexaDock.Core.Diagnostics.DiagnosticReport.Build(facts, _diagnostics.LatestCrash(), _diagnostics.ReadLog());
+        try
+        {
+            System.Windows.Clipboard.SetText(report);
+            ReportMessage = Loc.T("about.reportCopied");
+        }
+        catch (System.Runtime.InteropServices.COMException ex)
+        {
+            ReportMessage = ex.Message;
+        }
+    }
+
+    [RelayCommand]
+    private void ShowWelcome() => _shell.ShowWelcome();
 
     [RelayCommand]
     private void OpenDataFolder() =>

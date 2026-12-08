@@ -68,6 +68,7 @@ public partial class DockWindow : Window
     private AppItemViewModel? _hoverItem;
     private FrameworkElement? _hoverElement;
     private AppsWidget? _hoverOwner;
+    private readonly NexaDock.UI.Services.GlassGuard _glassGuard;
 
     private enum GestureMode
     {
@@ -88,8 +89,10 @@ public partial class DockWindow : Window
         NexaDock.UI.Services.TrayIconHost trayHost,
         BarTarget target,
         IScreenStripCapture stripCapture,
+        NexaDock.UI.Services.GlassGuard glassGuard,
         ILogger<DockWindow> logger)
     {
+        _glassGuard = glassGuard;
         _stripCapture = stripCapture;
         _refractionTimer = new DispatcherTimer(DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(100) };
         _refractionTimer.Tick += (_, _) => UpdateRefraction();
@@ -161,6 +164,9 @@ public partial class DockWindow : Window
 
     public IntPtr Handle => _hwnd;
 
+    /// <summary>The settings as this bar sees them (an extra bar may have its own edge and size).</summary>
+    private DockSettings Current => NexaDock.Core.Layout.BarStyles.Effective(_settings.Current, _target.Display);
+
     /// <summary>The main bar, or the extra bar of one secondary display.</summary>
     public BarTarget Target => _target;
 
@@ -191,6 +197,10 @@ public partial class DockWindow : Window
                 _logger.LogWarning("Native backdrop unavailable at runtime; using painted surface.");
                 _viewModel.SetBackdrop(BackdropKind.TranslucentFallback);
                 Background = _viewModel.Brushes?.Tint ?? Brushes.Black;
+            }
+            else
+            {
+                _glassGuard.Watch(this, _hwnd, () => _lastDark);
             }
         }
 
@@ -229,6 +239,7 @@ public partial class DockWindow : Window
             _viewModel.Dispose(); // an extra bar's widgets go with it
         }
 
+        _glassGuard.Forget(_hwnd);
         _host.RemoveAppBar(_hwnd);
         _card.Close();
         _preview.Close();
@@ -275,7 +286,7 @@ public partial class DockWindow : Window
             return;
         }
 
-        var settings = _settings.Current;
+        var settings = Current;
         var monitors = _monitors.GetMonitors();
         var monitor = _target.IsMain
             ? MonitorSelector.Select(monitors, settings.MonitorDeviceName)
@@ -513,7 +524,7 @@ public partial class DockWindow : Window
         }
 
         HidePreview();
-        _card.Open(_viewModel.Overflow, ScreenRect(OverflowButton), _bounds, _settings.Current.Edge, _monitor?.Bounds ?? _bounds, _monitor?.DpiScale ?? 1);
+        _card.Open(_viewModel.Overflow, ScreenRect(OverflowButton), _bounds, Current.Edge, _monitor?.Bounds ?? _bounds, _monitor?.DpiScale ?? 1);
     }
 
     /// <summary>Hooks the tile panel's overflow report once the item panel exists.</summary>
@@ -590,7 +601,7 @@ public partial class DockWindow : Window
         }
 
         var anchor = _pressedButton is not null && IsDescendant(_pressedButton, tile) ? _pressedButton : tile;
-        _card.Open(widget, ScreenRect(anchor), _bounds, _settings.Current.Edge, _monitor?.Bounds ?? _bounds, _monitor?.DpiScale ?? 1);
+        _card.Open(widget, ScreenRect(anchor), _bounds, Current.Edge, _monitor?.Bounds ?? _bounds, _monitor?.DpiScale ?? 1);
     }
 
     private static bool IsDescendant(DependencyObject d, DependencyObject container)
@@ -624,7 +635,7 @@ public partial class DockWindow : Window
             return;
         }
 
-        _card.Open(widget, ScreenRect(tile), _bounds, _settings.Current.Edge, _monitor?.Bounds ?? _bounds, _monitor?.DpiScale ?? 1);
+        _card.Open(widget, ScreenRect(tile), _bounds, Current.Edge, _monitor?.Bounds ?? _bounds, _monitor?.DpiScale ?? 1);
     }
 
     private void DragTile(double dx)
@@ -731,8 +742,25 @@ public partial class DockWindow : Window
         }
 
         var edge = p.Y < monitor.Bounds.Y + monitor.Bounds.Height / 2 ? DockEdge.Top : DockEdge.Bottom;
-        string? device = monitor.IsPrimary ? null : monitor.DeviceName;
         var before = _settings.Current;
+        if (!_target.IsMain)
+        {
+            // An extra bar stays on its display; dragging it only picks its edge there.
+            if (string.Equals(monitor.DeviceName, _target.Display, StringComparison.OrdinalIgnoreCase))
+            {
+                var display = _target.Display!;
+                _settings.Update(s => NexaDock.Core.Layout.BarStyles.WithEdge(s, display, edge == s.Edge ? null : edge));
+            }
+
+            if (_settings.Current.Equals(before))
+            {
+                Reposition();
+            }
+
+            return;
+        }
+
+        string? device = monitor.IsPrimary ? null : monitor.DeviceName;
         _settings.Update(s => s with { Edge = edge, MonitorDeviceName = device });
         if (_settings.Current.Equals(before))
         {
@@ -960,7 +988,7 @@ public partial class DockWindow : Window
         var scale = _monitor.DpiScale > 0 ? _monitor.DpiScale : 1;
         var x = _bounds.X + (int)Math.Round(glass.X * scale);
         var width = Math.Max(1, (int)Math.Round(glass.Width * scale));
-        var topEdge = _settings.Current.Edge == DockEdge.Top;
+        var topEdge = Current.Edge == DockEdge.Top;
         var y = topEdge
             ? _bounds.Y + (int)Math.Round(glass.Bottom * scale)
             : _bounds.Y + (int)Math.Round(glass.Y * scale) - RefractionSourcePixels;
@@ -1113,7 +1141,7 @@ public partial class DockWindow : Window
             return;
         }
 
-        _preview.ShowFor(item, _hoverOwner, ScreenRect(_hoverElement), _bounds, _settings.Current.Edge, _monitor?.Bounds ?? _bounds, _monitor?.DpiScale ?? 1);
+        _preview.ShowFor(item, _hoverOwner, ScreenRect(_hoverElement), _bounds, Current.Edge, _monitor?.Bounds ?? _bounds, _monitor?.DpiScale ?? 1);
     }
 
     private void SchedulePreviewHide()

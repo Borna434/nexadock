@@ -100,7 +100,7 @@ public sealed class GoogleCalendarClient : IGoogleCalendarService
             + "&state=" + state;
         openBrowser(url);
 
-        var query = await ReceiveRedirectAsync(listener, cancellationToken).ConfigureAwait(false);
+        var query = await ReceiveRedirectAsync([listener], "Google Calendar", cancellationToken).ConfigureAwait(false);
         if (query.TryGetValue("error", out var error))
         {
             throw new InvalidOperationException(error == "access_denied" ? "denied" : error);
@@ -143,12 +143,16 @@ public sealed class GoogleCalendarClient : IGoogleCalendarService
         }
     }
 
-    /// <summary>Waits for Google to redirect the browser back to us, then shows a short page.</summary>
-    private static async Task<Dictionary<string, string>> ReceiveRedirectAsync(TcpListener listener, CancellationToken cancellationToken)
+    /// <summary>Waits for the sign-in page to redirect the browser back to us, then shows a short page.</summary>
+    internal static async Task<Dictionary<string, string>> ReceiveRedirectAsync(IReadOnlyList<TcpListener> listeners, string service, CancellationToken cancellationToken)
     {
+        var accepts = listeners.ToDictionary(l => l, l => l.AcceptTcpClientAsync(cancellationToken).AsTask());
         while (true)
         {
-            using var client = await listener.AcceptTcpClientAsync(cancellationToken).ConfigureAwait(false);
+            var done = await Task.WhenAny(accepts.Values).ConfigureAwait(false);
+            var from = accepts.First(a => a.Value == done).Key;
+            accepts[from] = from.AcceptTcpClientAsync(cancellationToken).AsTask();
+            using var client = await done.ConfigureAwait(false);
             await using var stream = client.GetStream();
             using var reader = new StreamReader(stream, Encoding.ASCII, leaveOpen: true);
             var requestLine = await reader.ReadLineAsync(cancellationToken).ConfigureAwait(false) ?? string.Empty;
@@ -161,7 +165,7 @@ public sealed class GoogleCalendarClient : IGoogleCalendarService
 
             var ok = isCallback && target.Contains("code=", StringComparison.Ordinal);
             var body = isCallback
-                ? Page(ok ? "NexaDock is connected to Google Calendar" : "Sign-in was not completed",
+                ? Page(ok ? "NexaDock is connected to " + service : "Sign-in was not completed",
                        ok ? "You can close this tab and go back to NexaDock." : "You can close this tab and try again in NexaDock.")
                 : string.Empty;
             var status = isCallback ? "200 OK" : "404 Not Found";
@@ -185,7 +189,7 @@ public sealed class GoogleCalendarClient : IGoogleCalendarService
         }
     }
 
-    private static string Page(string title, string text) =>
+    internal static string Page(string title, string text) =>
         "<!doctype html><html><head><meta charset=\"utf-8\"><title>" + ProductInfo.Name + "</title>"
         + "<style>body{font-family:Segoe UI,sans-serif;background:#10131a;color:#eef1f7;display:flex;align-items:center;justify-content:center;height:100vh;margin:0}"
         + "div{text-align:center}h1{font-weight:600;font-size:22px}p{opacity:.7}</style></head><body><div><h1>"
@@ -400,7 +404,7 @@ public sealed class GoogleCalendarClient : IGoogleCalendarService
 
     // ---- Helpers --------------------------------------------------------------------------------
 
-    private static async Task<JsonElement> ReadJsonAsync(HttpResponseMessage response, CancellationToken cancellationToken)
+    internal static async Task<JsonElement> ReadJsonAsync(HttpResponseMessage response, CancellationToken cancellationToken)
     {
         var text = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
         try
@@ -413,18 +417,18 @@ public sealed class GoogleCalendarClient : IGoogleCalendarService
         }
     }
 
-    private static IEnumerable<JsonElement> Items(JsonElement json) =>
+    internal static IEnumerable<JsonElement> Items(JsonElement json) =>
         json.ValueKind == JsonValueKind.Object && json.TryGetProperty("items", out var items) && items.ValueKind == JsonValueKind.Array
             ? items.EnumerateArray()
             : [];
 
-    private static string? Str(JsonElement e, string name) =>
+    internal static string? Str(JsonElement e, string name) =>
         e.ValueKind == JsonValueKind.Object && e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
 
-    private static bool Bool(JsonElement e, string name) =>
+    internal static bool Bool(JsonElement e, string name) =>
         e.ValueKind == JsonValueKind.Object && e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.True;
 
-    private static string? ErrorOf(JsonElement json)
+    internal static string? ErrorOf(JsonElement json)
     {
         if (json.ValueKind != JsonValueKind.Object || !json.TryGetProperty("error", out var error))
         {
@@ -436,11 +440,11 @@ public sealed class GoogleCalendarClient : IGoogleCalendarService
             : Str(error, "message");
     }
 
-    private static string Base64Url(byte[] bytes) =>
+    internal static string Base64Url(byte[] bytes) =>
         Convert.ToBase64String(bytes).TrimEnd('=').Replace('+', '-').Replace('/', '_');
 
     /// <summary>Encrypted for the current Windows user only (DPAPI).</summary>
-    private static string? Protect(string? value)
+    internal static string? Protect(string? value)
     {
         if (string.IsNullOrEmpty(value) || !OperatingSystem.IsWindows())
         {
@@ -450,7 +454,7 @@ public sealed class GoogleCalendarClient : IGoogleCalendarService
         return Convert.ToBase64String(ProtectedData.Protect(Encoding.UTF8.GetBytes(value), Entropy, DataProtectionScope.CurrentUser));
     }
 
-    private static string? Unprotect(string? stored)
+    internal static string? Unprotect(string? stored)
     {
         if (string.IsNullOrEmpty(stored) || !OperatingSystem.IsWindows())
         {

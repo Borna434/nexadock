@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using Microsoft.Extensions.Logging;
 using NexaDock.Core.Abstractions;
@@ -18,6 +19,7 @@ public sealed class DwmBackdropService : IBackdropService
     public const string OverrideVariable = "NEXADOCK_BACKDROP";
 
     private readonly ILogger<DwmBackdropService> _logger;
+    private readonly HashSet<IntPtr> _accentWindows = [];
 
     public DwmBackdropService(ILogger<DwmBackdropService> logger, ISettingsService? settings = null)
     {
@@ -76,6 +78,11 @@ public sealed class DwmBackdropService : IBackdropService
 
         if (options.Steady && hrFrame >= 0 && TryAccentBlur(hwnd))
         {
+            lock (_accentWindows)
+            {
+                _accentWindows.Add(hwnd);
+            }
+
             _logger.LogInformation("Applied steady blur (accent policy).");
             return true;
         }
@@ -126,6 +133,57 @@ public sealed class DwmBackdropService : IBackdropService
         _logger.LogWarning("Accent blur unavailable; using the system backdrop.");
         return false;
     }
+
+    public bool? IsBlurIntact(IntPtr hwnd)
+    {
+        lock (_accentWindows)
+        {
+            if (hwnd == IntPtr.Zero || !_accentWindows.Contains(hwnd))
+            {
+                return null;
+            }
+        }
+
+        if (!IsWindow(hwnd))
+        {
+            lock (_accentWindows)
+            {
+                _accentWindows.Remove(hwnd);
+            }
+
+            return null;
+        }
+
+        var size = Marshal.SizeOf<AccentPolicy>();
+        var ptr = Marshal.AllocHGlobal(size);
+        try
+        {
+            Marshal.StructureToPtr(new AccentPolicy(), ptr, false);
+            var data = new WindowCompositionAttributeData { Attribute = WCA_ACCENT_POLICY, Data = ptr, SizeOfData = size };
+            if (!GetWindowCompositionAttribute(hwnd, ref data))
+            {
+                return null;
+            }
+
+            return Marshal.PtrToStructure<AccentPolicy>(ptr).AccentState == ACCENT_ENABLE_BLURBEHIND;
+        }
+        catch (EntryPointNotFoundException)
+        {
+            return null;
+        }
+        finally
+        {
+            Marshal.FreeHGlobal(ptr);
+        }
+    }
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetWindowCompositionAttribute(IntPtr hwnd, ref WindowCompositionAttributeData data);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool IsWindow(IntPtr hwnd);
 
     private const int DWMSBT_NONE = 1;
     private const int WCA_ACCENT_POLICY = 19;

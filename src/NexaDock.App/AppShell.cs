@@ -70,6 +70,22 @@ public sealed class AppShell : IAppShell
         _settingsWindow.Activate();
     }
 
+    private WelcomeWindow? _welcomeWindow;
+
+    public void ShowWelcome()
+    {
+        if (_welcomeWindow is { IsLoaded: true })
+        {
+            Bring(_welcomeWindow);
+            return;
+        }
+
+        _welcomeWindow = _services.GetRequiredService<WelcomeWindow>();
+        _welcomeWindow.Closed += (_, _) => _welcomeWindow = null;
+        _welcomeWindow.Show();
+        _welcomeWindow.Activate();
+    }
+
     public void ShowWidgetPicker(string? display = null)
     {
         if (_pickerWindow is { IsLoaded: true })

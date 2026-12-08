@@ -67,6 +67,20 @@ public sealed record DisplayLayout(string DeviceName, IReadOnlyList<WidgetPlacem
     public override int GetHashCode() => HashCode.Combine(DeviceName.ToUpperInvariant(), Widgets.Count);
 }
 
+/// <summary>
+/// The edge and size of the extra bar on one secondary display; null follows the main bar.
+/// </summary>
+public sealed record DisplayStyle(string DeviceName, DockEdge? Edge, DockSizePreset? Size)
+{
+    public bool Equals(DisplayStyle? other) =>
+        other is not null
+        && string.Equals(DeviceName, other.DeviceName, StringComparison.OrdinalIgnoreCase)
+        && Edge == other.Edge
+        && Size == other.Size;
+
+    public override int GetHashCode() => HashCode.Combine(DeviceName.ToUpperInvariant(), Edge, Size);
+}
+
 /// <summary>Complete persisted user configuration. Immutable; use <c>with</c> to change.</summary>
 public sealed record DockSettings
 {
@@ -189,6 +203,9 @@ public sealed record DockSettings
     /// <summary>Layouts of the extra bars, by display; a display without one gets the default.</summary>
     public IReadOnlyList<DisplayLayout> DisplayLayouts { get; init; } = Array.Empty<DisplayLayout>();
 
+    /// <summary>Edge and size of the extra bars, by display; a display without one follows the main bar.</summary>
+    public IReadOnlyList<DisplayStyle> DisplayStyles { get; init; } = Array.Empty<DisplayStyle>();
+
     public static DockSettings Default { get; } = new();
 
     public DockProfile? ActiveProfile => Profiles.FirstOrDefault(p => p.Id == ActiveProfileId);
@@ -232,7 +249,8 @@ public sealed record DockSettings
         && ShortcutsInitialized == other.ShortcutsInitialized
         && Shortcuts.SequenceEqual(other.Shortcuts)
         && ShowOnAllDisplays == other.ShowOnAllDisplays
-        && DisplayLayouts.SequenceEqual(other.DisplayLayouts);
+        && DisplayLayouts.SequenceEqual(other.DisplayLayouts)
+        && DisplayStyles.SequenceEqual(other.DisplayStyles);
 
     public override int GetHashCode() =>
         HashCode.Combine(Edge, Size, Theme, Spacing, Opacity, EdgeOffset, Widgets.Count, Profiles.Count);

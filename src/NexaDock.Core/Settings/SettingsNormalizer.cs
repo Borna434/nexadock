@@ -40,6 +40,12 @@ public static class SettingsNormalizer
                 .Take(SettingsLimits.MaxProfiles)
                 .Select(g => new DisplayLayout(g.Key, NormalizeWidgets(g.First().Widgets)))
                 .ToList(),
+            DisplayStyles = (settings.DisplayStyles ?? [])
+                .Where(st => st is not null && !string.IsNullOrWhiteSpace(st.DeviceName) && (st.Edge is not null || st.Size is not null))
+                .GroupBy(st => st.DeviceName.Trim(), StringComparer.OrdinalIgnoreCase)
+                .Take(SettingsLimits.MaxProfiles)
+                .Select(g => g.Last() with { DeviceName = g.Key })
+                .ToList(),
         };
 
         return NormalizeProfiles(normalized);

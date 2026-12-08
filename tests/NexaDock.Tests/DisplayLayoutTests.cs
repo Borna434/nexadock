@@ -68,3 +68,28 @@ public class DisplayLayoutTests
         Assert.True(SettingsSerializer.Deserialize("{\"SchemaVersion\":3}")!.ShowOnAllDisplays);
     }
 }
+
+public class BarStylesTests
+{
+    private const string Second = @"\.\DISPLAY2";
+
+    [Fact]
+    public void Extra_bar_follows_the_main_bar_until_it_has_its_own_style()
+    {
+        var s = NexaDock.Core.Models.DockSettings.Default with { Edge = NexaDock.Core.Models.DockEdge.Bottom, Size = NexaDock.Core.Models.DockSizePreset.Medium };
+        Assert.Equal(NexaDock.Core.Models.DockEdge.Bottom, NexaDock.Core.Layout.BarStyles.Effective(s, Second).Edge);
+
+        s = NexaDock.Core.Layout.BarStyles.WithEdge(s, Second, NexaDock.Core.Models.DockEdge.Top);
+        s = NexaDock.Core.Layout.BarStyles.WithSize(s, Second, NexaDock.Core.Models.DockSizePreset.Small);
+        var own = NexaDock.Core.Layout.BarStyles.Effective(s, Second);
+        Assert.Equal(NexaDock.Core.Models.DockEdge.Top, own.Edge);
+        Assert.Equal(NexaDock.Core.Models.DockSizePreset.Small, own.Size);
+        Assert.Equal(NexaDock.Core.Models.DockEdge.Bottom, NexaDock.Core.Layout.BarStyles.Effective(s, null).Edge);
+
+        var back = NexaDock.Core.Settings.SettingsSerializer.Deserialize(NexaDock.Core.Settings.SettingsSerializer.Serialize(s))!;
+        Assert.Equal(s.DisplayStyles, back.DisplayStyles);
+
+        s = NexaDock.Core.Layout.BarStyles.With(s, Second, null, null);
+        Assert.Empty(s.DisplayStyles);
+    }
+}

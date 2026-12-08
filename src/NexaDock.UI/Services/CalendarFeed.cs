@@ -80,6 +80,7 @@ public sealed partial class CalendarFeed : ObservableObject
 
     private readonly ICalendarSource _source;
     private readonly IGoogleCalendarService _google;
+    private readonly IOutlookCalendarService _outlook;
     private readonly IKeyValueStore _store;
     private readonly PulseCenter _pulse;
     private readonly IAppShell _shell;
@@ -98,10 +99,11 @@ public sealed partial class CalendarFeed : ObservableObject
     private CancellationTokenSource? _loadCts;
     private CancellationTokenSource? _signInCts;
 
-    public CalendarFeed(ICalendarSource source, IGoogleCalendarService google, IKeyValueStore store, PulseCenter pulse, IAppShell shell, ILogger<CalendarFeed> logger)
+    public CalendarFeed(ICalendarSource source, IGoogleCalendarService google, IOutlookCalendarService outlook, IKeyValueStore store, PulseCenter pulse, IAppShell shell, ILogger<CalendarFeed> logger)
     {
         _source = source;
         _google = google;
+        _outlook = outlook;
         _store = store;
         _pulse = pulse;
         _shell = shell;
@@ -113,6 +115,7 @@ public sealed partial class CalendarFeed : ObservableObject
         _tick = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromSeconds(30) };
         _tick.Tick += (_, _) => { if (!QuietMode.IsActive) Present(); };
         SyncGoogleState();
+        SyncOutlookState();
         RebuildFeedList();
     }
 
@@ -125,6 +128,9 @@ public sealed partial class CalendarFeed : ObservableObject
 
     /// <summary>The Google account's calendars, for Settings.</summary>
     public ObservableCollection<CalendarChoice> GoogleCalendars { get; } = [];
+
+    /// <summary>The Outlook (Microsoft account) calendars, for Settings.</summary>
+    public ObservableCollection<CalendarChoice> OutlookCalendars { get; } = [];
 
     /// <summary>Calendars linked by iCal address, for Settings.</summary>
     public ObservableCollection<LinkedFeed> Feeds { get; } = [];
@@ -145,6 +151,20 @@ public sealed partial class CalendarFeed : ObservableObject
     [ObservableProperty] private string _googleMessage = string.Empty;
     [ObservableProperty] private string _clientIdInput = string.Empty;
     [ObservableProperty] private string _clientSecretInput = string.Empty;
+
+    // Outlook account
+    [ObservableProperty] private bool _hasOutlookClient;
+    [ObservableProperty] private bool _isOutlookSignedIn;
+    [ObservableProperty] private bool _isOutlookSigningIn;
+    [ObservableProperty] private string _outlookAccount = string.Empty;
+    [ObservableProperty] private string _outlookMessage = string.Empty;
+    [ObservableProperty] private string _outlookClientIdInput = string.Empty;
+
+    public bool CanSignInOutlook => HasOutlookClient && !IsOutlookSignedIn;
+
+    partial void OnHasOutlookClientChanged(bool value) => OnPropertyChanged(nameof(CanSignInOutlook));
+
+    partial void OnIsOutlookSignedInChanged(bool value) => OnPropertyChanged(nameof(CanSignInOutlook));
 
     // The next event, for tiles.
     [ObservableProperty] private bool _hasNext;
@@ -315,7 +335,126 @@ public sealed partial class CalendarFeed : ObservableObject
             ClientIdInput = _google.ClientId ?? string.Empty;
         }
 
-        IsConnected = _feeds.Count > 0 || IsGoogleSignedIn;
+        IsConnected = _feeds.Count > 0 || IsGoogleSignedIn || _outlook.IsSignedIn;
+    }
+
+    // ---- Outlook account --------------------------------------------------------------------------
+
+    [RelayCommand]
+    private void SaveOutlookClient()
+    {
+        var id = OutlookClientIdInput.Trim();
+        if (!Guid.TryParse(id, out _))
+        {
+            OutlookMessage = Loc.T("outlook.clientInvalid");
+            return;
+        }
+
+        _outlook.SetClient(id);
+        OutlookMessage = string.Empty;
+        SyncOutlookState();
+    }
+
+    [RelayCommand]
+    private void ChangeOutlookClient()
+    {
+        _outlook.ClearClient();
+        OutlookClientIdInput = string.Empty;
+        SyncOutlookState();
+    }
+
+    [RelayCommand]
+    private async Task SignInOutlook()
+    {
+        if (IsOutlookSigningIn)
+        {
+            return;
+        }
+
+        IsOutlookSigningIn = true;
+        OutlookMessage = Loc.T("google.waiting");
+        _outlookCts = new CancellationTokenSource(TimeSpan.FromMinutes(5));
+        try
+        {
+            await Task.Run(() => _outlook.SignInAsync(OpenUrl, _outlookCts.Token));
+            OutlookMessage = string.Empty;
+            SyncOutlookState();
+            await RefreshAsync();
+        }
+        catch (OperationCanceledException)
+        {
+            OutlookMessage = Loc.T("google.timedOut");
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning("Outlook sign-in failed: {Error}", ex.Message);
+            OutlookMessage = ex.Message == "denied" ? Loc.T("google.denied") : Loc.F("google.failed", ex.Message);
+        }
+        finally
+        {
+            IsOutlookSigningIn = false;
+            _outlookCts?.Dispose();
+            _outlookCts = null;
+        }
+    }
+
+    private CancellationTokenSource? _outlookCts;
+
+    [RelayCommand]
+    private void CancelOutlookSignIn() => _outlookCts?.Cancel();
+
+    [RelayCommand]
+    private async Task SignOutOutlook()
+    {
+        await _outlook.SignOutAsync();
+        OutlookCalendars.Clear();
+        SyncOutlookState();
+        await RefreshAsync();
+    }
+
+    [RelayCommand]
+    private static void OpenAzurePortal() =>
+        OpenUrl("https://entra.microsoft.com/#view/Microsoft_AAD_RegisteredApps/ApplicationsListBlade/quickStartType~/null/sourceType/Microsoft_AAD_IAM");
+
+    private void SyncOutlookState()
+    {
+        HasOutlookClient = _outlook.HasClient;
+        IsOutlookSignedIn = _outlook.IsSignedIn;
+        OutlookAccount = IsOutlookSignedIn ? Loc.F("google.signedInAs", _outlook.AccountEmail ?? "Microsoft") : string.Empty;
+        if (HasOutlookClient && string.IsNullOrEmpty(OutlookClientIdInput))
+        {
+            OutlookClientIdInput = _outlook.ClientId ?? string.Empty;
+        }
+
+        IsConnected = _feeds.Count > 0 || IsGoogleSignedIn || IsOutlookSignedIn;
+    }
+
+    private static void SyncChoices(ObservableCollection<CalendarChoice> list, IReadOnlyList<GoogleCalendarInfo> calendars, IReadOnlyDictionary<string, bool> choices, Action<CalendarChoice> changed)
+    {
+        foreach (var gone in list.Where(c => calendars.All(i => i.Id != c.Id)).ToList())
+        {
+            list.Remove(gone);
+        }
+
+        for (var i = 0; i < calendars.Count; i++)
+        {
+            var info = calendars[i];
+            var existing = list.FirstOrDefault(c => c.Id == info.Id);
+            if (existing is null)
+            {
+                var enabled = choices.TryGetValue(info.Id, out var chosen) ? chosen : info.ShownInGoogle;
+                list.Insert(Math.Min(i, list.Count), new CalendarChoice(info, enabled, changed));
+            }
+            else
+            {
+                existing.Update(info);
+                var at = list.IndexOf(existing);
+                if (at != i)
+                {
+                    list.Move(at, Math.Min(i, list.Count - 1));
+                }
+            }
+        }
     }
 
     /// <summary>
@@ -510,7 +649,7 @@ public sealed partial class CalendarFeed : ObservableObject
 
     private async Task RefreshAsync()
     {
-        if (_feeds.Count == 0 && !_google.IsSignedIn)
+        if (_feeds.Count == 0 && !_google.IsSignedIn && !_outlook.IsSignedIn)
         {
             _events = [];
             Present();
@@ -573,12 +712,36 @@ public sealed partial class CalendarFeed : ObservableObject
                 }
             }
 
+            if (_outlook.IsSignedIn)
+            {
+                try
+                {
+                    var calendars = await Task.Run(() => _outlook.GetCalendarsAsync(cts.Token), cts.Token);
+                    SyncChoices(OutlookCalendars, calendars, _choices, OnChoiceChanged);
+                    var wanted = OutlookCalendars.Where(c => c.IsEnabled).Select(c => c.Info).ToList();
+                    var lists = await Task.WhenAll(wanted.Select(c => Task.Run(() => _outlook.GetEventsAsync(c, from, to, cts.Token), cts.Token)));
+                    events.AddRange(lists.SelectMany(l => l));
+                    anyLoaded = true;
+                }
+                catch (GoogleSignInExpiredException)
+                {
+                    _logger.LogWarning("Outlook sign-in expired or was revoked.");
+                    OutlookMessage = Loc.T("outlook.expired");
+                    OutlookCalendars.Clear();
+                    SyncOutlookState();
+                }
+                catch (System.Net.Http.HttpRequestException ex)
+                {
+                    errors.Add("Outlook: " + ex.Message);
+                }
+            }
+
             if (cts.IsCancellationRequested)
             {
                 return;
             }
 
-            if (anyLoaded || (feeds.Count == 0 && !_google.IsSignedIn))
+            if (anyLoaded || (feeds.Count == 0 && !_google.IsSignedIn && !_outlook.IsSignedIn))
             {
                 _events = events
                     .GroupBy(e => e.Key)

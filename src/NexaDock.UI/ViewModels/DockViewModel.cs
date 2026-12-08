@@ -41,7 +41,7 @@ public sealed partial class DockViewModel : ObservableObject, IDisposable
         _settings.Changed += OnSettingsChanged;
         _pulse.Changed += OnPulseChanged;
         Localization.Loc.LanguageChanged += OnLanguageChanged;
-        ApplyAppearance(_settings.Current);
+        ApplyAppearance(Current);
     }
 
     /// <summary>The main bar, or the extra bar of one secondary display.</summary>
@@ -51,16 +51,19 @@ public sealed partial class DockViewModel : ObservableObject, IDisposable
 
     private IReadOnlyList<WidgetPlacement> Layout(DockSettings s) => BarLayouts.Get(s, Target.Display);
 
+    /// <summary>The settings as this bar sees them (an extra bar may have its own edge and size).</summary>
+    private DockSettings Current => BarStyles.Effective(_settings.Current, Target.Display);
+
     private void OnPulseChanged(object? sender, EventArgs e) => UpdatePulseGlow();
 
-    private void OnWallpaperChanged(object? sender, EventArgs e) => ApplyAppearance(_settings.Current);
+    private void OnWallpaperChanged(object? sender, EventArgs e) => ApplyAppearance(Current);
 
     private void OnLanguageChanged(object? sender, EventArgs e)
     {
         foreach (var w in Widgets)
         {
             w.OnLanguageChanged();
-            w.ApplySettings(_settings.Current);
+            w.ApplySettings(Current);
         }
     }
 
@@ -78,9 +81,9 @@ public sealed partial class DockViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>Profiles for the bar's quick menu.</summary>
-    public IReadOnlyList<DockProfile> Profiles => _settings.Current.Profiles;
+    public IReadOnlyList<DockProfile> Profiles => Current.Profiles;
 
-    public string? ActiveProfileId => _settings.Current.ActiveProfileId;
+    public string? ActiveProfileId => Current.ActiveProfileId;
 
     /// <summary>Manual choice: becomes the default profile and is applied right away.</summary>
     public void SelectProfile(string id) =>
@@ -122,9 +125,9 @@ public sealed partial class DockViewModel : ObservableObject, IDisposable
     /// <summary>Transparent margin (DIPs) around the glass for the fallback drop shadow.</summary>
     public double ShadowPadding => Backdrop == BackdropKind.TranslucentFallback ? 14 : 0;
 
-    public bool IsDarkTheme => ThemePalettes.Get(_settings.Current.Theme).IsDark;
+    public bool IsDarkTheme => ThemePalettes.Get(Current.Theme).IsDark;
 
-    public DockSettings Settings => _settings.Current;
+    public DockSettings Settings => Current;
 
     /// <summary>Raised when something that affects window size or placement changed.</summary>
     public event EventHandler? LayoutInvalidated;
@@ -141,14 +144,14 @@ public sealed partial class DockViewModel : ObservableObject, IDisposable
         }
 
         _started = true;
-        SyncWidgets(_settings.Current);
+        SyncWidgets(Current);
     }
 
     public void SetBackdrop(BackdropKind kind)
     {
         Backdrop = kind;
         IsFallbackBackdrop = kind == BackdropKind.TranslucentFallback;
-        ApplyAppearance(_settings.Current);
+        ApplyAppearance(Current);
     }
 
     public void SetDpiScale(double scale)
@@ -207,10 +210,11 @@ public sealed partial class DockViewModel : ObservableObject, IDisposable
 
     private void OnSettingsChanged(object? sender, SettingsChangedEventArgs e)
     {
-        ApplyAppearance(e.Current);
+        var current = BarStyles.Effective(e.Current, Target.Display);
+        ApplyAppearance(current);
         if (_started)
         {
-            SyncWidgets(e.Current);
+            SyncWidgets(current);
         }
 
         LayoutInvalidated?.Invoke(this, EventArgs.Empty);

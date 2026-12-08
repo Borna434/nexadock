@@ -82,6 +82,7 @@ public static class SettingsSerializer
                 Profiles = ReadProfiles(root),
                 ShowOnAllDisplays = ReadBool(root, nameof(DockSettings.ShowOnAllDisplays)) ?? d.ShowOnAllDisplays,
                 DisplayLayouts = ReadDisplayLayouts(root),
+                DisplayStyles = ReadDisplayStyles(root),
                 ActiveProfileId = ReadString(root, nameof(DockSettings.ActiveProfileId)),
                 DefaultProfileId = ReadString(root, nameof(DockSettings.DefaultProfileId)),
                 AutoSwitchProfiles = ReadBool(root, nameof(DockSettings.AutoSwitchProfiles)) ?? d.AutoSwitchProfiles,
@@ -217,6 +218,27 @@ public static class SettingsSerializer
             if (item.ValueKind == JsonValueKind.Object && ReadString(item, nameof(DisplayLayout.DeviceName)) is { Length: > 0 } device)
             {
                 list.Add(new DisplayLayout(device, ReadWidgetArray(item)));
+            }
+        }
+
+        return list;
+    }
+
+    private static IReadOnlyList<DisplayStyle> ReadDisplayStyles(JsonElement root)
+    {
+        if (!TryGet(root, nameof(DockSettings.DisplayStyles), out var arr) || arr.ValueKind != JsonValueKind.Array)
+        {
+            return Array.Empty<DisplayStyle>();
+        }
+
+        var list = new List<DisplayStyle>();
+        foreach (var item in arr.EnumerateArray())
+        {
+            if (item.ValueKind == JsonValueKind.Object && ReadString(item, nameof(DisplayStyle.DeviceName)) is { Length: > 0 } device)
+            {
+                DockEdge? edge = TryGet(item, nameof(DisplayStyle.Edge), out _) ? ReadEnum(item, nameof(DisplayStyle.Edge), DockEdge.Bottom) : null;
+                DockSizePreset? size = TryGet(item, nameof(DisplayStyle.Size), out _) ? ReadEnum(item, nameof(DisplayStyle.Size), DockSizePreset.Medium) : null;
+                list.Add(new DisplayStyle(device, edge, size));
             }
         }
 

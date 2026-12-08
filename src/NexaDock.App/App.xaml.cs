@@ -8,6 +8,7 @@ using NexaDock.Core.Abstractions;
 using NexaDock.Core.Layout;
 using NexaDock.Core.Settings;
 using NexaDock.Infrastructure;
+using NexaDock.Infrastructure.Diagnostics;
 using NexaDock.Infrastructure.Logging;
 using NexaDock.Infrastructure.Storage;
 using NexaDock.Core.Widgets;
@@ -111,6 +112,7 @@ public partial class App : Application
         services.AddSingleton<WallpaperAccent>();
         services.AddSingleton<NexaDock.Core.Calendar.ICalendarSource, NexaDock.Infrastructure.Calendar.IcsCalendarSource>();
         services.AddSingleton<NexaDock.Core.Calendar.IGoogleCalendarService, NexaDock.Infrastructure.Calendar.GoogleCalendarClient>();
+        services.AddSingleton<NexaDock.Core.Calendar.IOutlookCalendarService, NexaDock.Infrastructure.Calendar.OutlookCalendarClient>();
         services.AddSingleton<CalendarFeed>();
         services.AddSingleton<NexaDock.Core.Launcher.IAppIndex, ShellAppIndex>();
         services.AddSingleton<NexaDock.Core.Launcher.IFileSearch, WindowsFileSearch>();
@@ -130,6 +132,9 @@ public partial class App : Application
         services.AddSingleton<IDockPositioner, DockPositionCalculator>();
         services.AddSingleton<IMonitorProvider, Win32MonitorProvider>();
         services.AddSingleton<IBackdropService, DwmBackdropService>();
+        services.AddSingleton<GlassGuard>();
+        services.AddSingleton<IDiagnostics, Diagnostics>();
+        services.AddSingleton<ResourceWatch>();
         services.AddSingleton<IDockWindowHost, Win32DockWindowHost>();
         services.AddTransient<IScreenStripCapture, ScreenStripCapture>();
         services.AddSingleton<IIconProvider, ShellIconProvider>();
@@ -154,6 +159,7 @@ public partial class App : Application
         services.AddSingleton<DockWindow>();
         services.AddTransient<SettingsViewModel>();
         services.AddTransient<SettingsWindow>();
+        services.AddTransient<WelcomeWindow>();
         services.AddTransient<WidgetPickerViewModel>();
         services.AddTransient<WidgetPickerWindow>();
 
@@ -163,8 +169,23 @@ public partial class App : Application
         AppDomain.CurrentDomain.UnhandledException += (_, args) =>
         {
             _logger?.LogCritical(args.ExceptionObject as Exception, "Unhandled exception.");
+            if (args.ExceptionObject is Exception fatal)
+            {
+                CrashStore.Write(fatal, "fatal");
+            }
+
             RestoreTaskbar(); // never leave the user without a taskbar
         };
+        TaskScheduler.UnobservedTaskException += (_, args) =>
+        {
+            _logger?.LogError(args.Exception, "Unobserved task exception.");
+            args.SetObserved();
+        };
+
+        if (CrashStore.MarkRunning())
+        {
+            _logger.LogWarning("The previous run did not exit cleanly (crash, forced close or power loss).");
+        }
 
         _host.Start();
         _logger.LogInformation("{Product} starting on Windows build {Build}.", ProductInfo.DisplayTitle, Environment.OSVersion.Version.Build);
@@ -224,17 +245,27 @@ public partial class App : Application
         _host.Services.GetRequiredService<TrayIconService>().Show();
         ApplyTrayTexts();
         _host.Services.GetRequiredService<ProfileCoordinator>().Start();
+        _host.Services.GetRequiredService<ResourceWatch>().Start();
+        ReportNewCrash(shell);
 
         if (e.Args.Contains("--settings", StringComparer.OrdinalIgnoreCase))
         {
             shell.ShowSettings();
         }
+        else if (_firstRun)
+        {
+            Dispatcher.BeginInvoke(shell.ShowWelcome, DispatcherPriority.ApplicationIdle);
+        }
     }
+
+    /// <summary>True on the very first start: the welcome is shown once the bar is up.</summary>
+    private bool _firstRun;
 
     private void InitializeSettings(IServiceProvider services)
     {
         var settings = services.GetRequiredService<SettingsService>();
         settings.Load();
+        _firstRun = !settings.Current.WidgetsInitialized;
         Loc.Apply(settings.Current.Language);
         LocalizeDefaultProfile(settings);
         settings.SaveFailed += (_, ex) => _logger?.LogError(ex, "Saving settings failed.");
@@ -397,10 +428,35 @@ public partial class App : Application
         }
     }
 
+    private int _uiErrors;
+
     private void OnDispatcherUnhandledException(object sender, DispatcherUnhandledExceptionEventArgs e)
     {
         _logger?.LogError(e.Exception, "Unhandled UI exception.");
+        if (++_uiErrors <= 3)
+        {
+            CrashStore.Write(e.Exception, "UI error (NexaDock kept running)");
+        }
+
         e.Handled = true; // keep the dock alive; the error is logged
+    }
+
+    /// <summary>Says once that NexaDock crashed since the last start, and where the report is.</summary>
+    private void ReportNewCrash(AppShell shell)
+    {
+        const string SeenKey = "diagnostics.lastCrashSeen";
+        var store = _host!.Services.GetRequiredService<IKeyValueStore>();
+        if (CrashStore.Latest() is not { } latest || store.Get(SeenKey) == latest.Name)
+        {
+            return;
+        }
+
+        var firstRun = store.Get(SeenKey) is null && DateTime.Now - latest.LastWriteTime > TimeSpan.FromDays(1);
+        store.Set(SeenKey, latest.Name);
+        if (!firstRun)
+        {
+            shell.Notify(Loc.T("crash.title"), Loc.T("crash.body"));
+        }
     }
 
     /// <summary>The global shortcut opens the launcher; it follows the setting live.</summary>
@@ -459,6 +515,7 @@ public partial class App : Application
         }
         finally
         {
+            CrashStore.MarkClean();
             _singleInstance?.ReleaseMutex();
             _singleInstance?.Dispose();
             base.OnExit(e);

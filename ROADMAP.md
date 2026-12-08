@@ -77,6 +77,12 @@
       device, app mixer) and battery or power (power mode), each opening above its icon
 - [x] **Game mode:** widgets stop sampling while a full-screen game hides the bar
 - [x] Claude widget: the session resets exactly five hours after the first message
-- Per-display edge and size for extra bars
-- MSIX package and signed releases
-- More calendar sources (Outlook via Microsoft account)
+- [x] **Per-display edge and size** for extra bars (Settings, or drag an extra bar to its other edge)
+- [x] **Outlook calendars** (Microsoft account, Outlook.com or Microsoft 365) through Microsoft Graph
+- [x] **Welcome on first start:** language, edge, size, taskbar replacement, start with Windows, connections
+- [x] **Crash reports:** crash files, a note after a crash, "Copy diagnostic report" (links shortened)
+- [x] **Resource watch:** memory, handles and window objects logged every 15 minutes, warning on growth
+- [x] **Glass guard:** the blur is put back after display changes, sleep and unlock; painted glass when
+      the graphics card stops hardware rendering
+- [x] Bars placed again after Explorer restarts, sleep, unlock and Remote Desktop
+- MSIX package and signed releases (needs a paid code-signing certificate; not planned for now)

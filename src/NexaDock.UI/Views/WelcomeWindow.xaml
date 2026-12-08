@@ -1,0 +1,134 @@
+<Window x:Class="NexaDock.UI.Views.WelcomeWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:vm="clr-namespace:NexaDock.UI.ViewModels"
+        xmlns:l="clr-namespace:NexaDock.UI.Localization"
+        mc:Ignorable="d"
+        d:DataContext="{d:DesignInstance vm:SettingsViewModel}"
+        Title="{l:Loc welcome.title}"
+        ThemeMode="System"
+        Width="620" SizeToContent="Height"
+        ResizeMode="NoResize"
+        WindowStartupLocation="CenterScreen"
+        FontFamily="Segoe UI Variable Text, Segoe UI">
+
+    <Window.Resources>
+        <Style x:Key="Card" TargetType="Border">
+            <Setter Property="Background" Value="{DynamicResource CardBackgroundFillColorDefaultBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource CardStrokeColorDefaultBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="Padding" Value="16,12" />
+            <Setter Property="Margin" Value="0,0,0,6" />
+        </Style>
+        <Style x:Key="Label" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style x:Key="Hint" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Opacity" Value="0.72" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+        </Style>
+        <Style x:Key="Toggle" TargetType="CheckBox" BasedOn="{StaticResource {x:Type CheckBox}}">
+            <Setter Property="Content" Value="" />
+            <Setter Property="MinWidth" Value="0" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="HorizontalAlignment" Value="Right" />
+        </Style>
+    </Window.Resources>
+
+    <StackPanel Margin="24,20,24,20">
+        <TextBlock Text="{l:Loc welcome.heading}" FontSize="24" FontWeight="SemiBold" />
+        <TextBlock Text="{l:Loc welcome.intro}" Style="{StaticResource Hint}" Margin="0,4,0,16" />
+
+        <Border Style="{StaticResource Card}">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="{l:Loc appearance.language}" Style="{StaticResource Label}" />
+                <ComboBox Grid.Column="1" MinWidth="180" ItemsSource="{Binding Languages}"
+                          SelectedItem="{Binding SelectedLanguage}" DisplayMemberPath="Label" />
+            </Grid>
+        </Border>
+
+        <Border Style="{StaticResource Card}">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <TextBlock Text="{l:Loc position.edge}" Style="{StaticResource Label}" />
+                <StackPanel Grid.Column="1" Orientation="Horizontal">
+                    <RadioButton GroupName="Edge" Content="{l:Loc position.bottom}" IsChecked="{Binding IsBottom}" Margin="0,0,14,0" MinWidth="0" />
+                    <RadioButton GroupName="Edge" Content="{l:Loc position.top}" IsChecked="{Binding IsTop}" MinWidth="0" />
+                </StackPanel>
+                <TextBlock Grid.Row="1" Text="{l:Loc appearance.size}" Style="{StaticResource Label}" Margin="0,12,0,0" />
+                <StackPanel Grid.Row="1" Grid.Column="1" Orientation="Horizontal" Margin="0,12,0,0">
+                    <RadioButton GroupName="Size" Content="S" IsChecked="{Binding IsSmall}" Margin="0,0,14,0" MinWidth="0" />
+                    <RadioButton GroupName="Size" Content="M" IsChecked="{Binding IsMedium}" Margin="0,0,14,0" MinWidth="0" />
+                    <RadioButton GroupName="Size" Content="L" IsChecked="{Binding IsLarge}" MinWidth="0" />
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <Border Style="{StaticResource Card}">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <StackPanel Margin="0,0,16,0">
+                    <TextBlock Text="{l:Loc behavior.replace}" Style="{StaticResource Label}" />
+                    <TextBlock Text="{l:Loc welcome.replaceHint}" Style="{StaticResource Hint}" />
+                </StackPanel>
+                <CheckBox Grid.Column="1" Style="{StaticResource Toggle}" IsChecked="{Binding ReplaceTaskbar}" AutomationProperties.Name="{l:Loc behavior.replace}" />
+                <StackPanel Grid.Row="1" Margin="0,12,16,0">
+                    <TextBlock Text="{l:Loc behavior.startup}" Style="{StaticResource Label}" />
+                    <TextBlock Text="{l:Loc behavior.startupHint}" Style="{StaticResource Hint}" />
+                </StackPanel>
+                <CheckBox Grid.Row="1" Grid.Column="1" Margin="0,12,0,0" Style="{StaticResource Toggle}" IsChecked="{Binding LaunchAtStartup}" AutomationProperties.Name="{l:Loc behavior.startup}" />
+            </Grid>
+        </Border>
+
+        <Border Style="{StaticResource Card}">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <StackPanel Margin="0,0,16,0">
+                    <TextBlock Text="Claude" Style="{StaticResource Label}" />
+                    <TextBlock x:Name="ClaudeStatus" Text="{l:Loc welcome.claudeChecking}" Style="{StaticResource Hint}" />
+                </StackPanel>
+                <StackPanel Grid.Row="1" Margin="0,12,16,0">
+                    <TextBlock Text="{l:Loc welcome.calendar}" Style="{StaticResource Label}" />
+                    <TextBlock Text="{l:Loc welcome.calendarHint}" Style="{StaticResource Hint}" />
+                </StackPanel>
+                <Button Grid.Row="1" Grid.Column="1" Margin="0,12,0,0" VerticalAlignment="Center"
+                        Content="{l:Loc welcome.calendarButton}" Click="OnCalendar" />
+            </Grid>
+        </Border>
+
+        <TextBlock Text="{l:Loc welcome.tips}" Style="{StaticResource Hint}" Margin="0,10,0,16" />
+
+        <Button HorizontalAlignment="Right" MinWidth="140" Content="{l:Loc welcome.done}" IsDefault="True"
+                Style="{DynamicResource AccentButtonStyle}" Click="OnDone" />
+    </StackPanel>
+</Window>

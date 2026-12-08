@@ -89,6 +89,12 @@ public interface IBackdropService
 
     /// <summary>Rounded window corners (floating bar) or square ones (bar flush with the edges).</summary>
     void SetRoundedCorners(IntPtr hwnd, bool rounded);
+
+    /// <summary>
+    /// Whether the blur applied by <see cref="TryApply"/> is still in place: false when Windows
+    /// dropped it, null when it cannot be told (no blur applied, or the check is unavailable).
+    /// </summary>
+    bool? IsBlurIntact(IntPtr hwnd);
 }
 
 /// <summary>Text or an image that was copied.</summary>
@@ -604,6 +610,22 @@ public interface IBrightnessService
 }
 
 /// <summary>Application-level commands used by views and the tray.</summary>
+/// <summary>What a diagnostic report needs: crash files, the log and how much the process uses.</summary>
+public interface IDiagnostics
+{
+    /// <summary>The newest crash file's text, or null.</summary>
+    string? LatestCrash();
+
+    /// <summary>The log's lines, oldest first.</summary>
+    IReadOnlyList<string> ReadLog();
+
+    /// <summary>Memory, handles and window objects used by NexaDock right now.</summary>
+    ResourceUsage Resources();
+}
+
+/// <summary>A snapshot of what the process uses, for the report and the long-run watch.</summary>
+public sealed record ResourceUsage(long WorkingSetBytes, long PrivateBytes, long ManagedBytes, int Handles, int GdiObjects, int UserObjects, int Threads, TimeSpan Uptime);
+
 public interface IAppShell
 {
     void ShowDock();
@@ -612,6 +634,9 @@ public interface IAppShell
 
     /// <param name="tab">Settings tab to open ("calendar"); null keeps the last one.</param>
     void ShowSettings(string? tab = null);
+
+    /// <summary>The first-run welcome (also reachable from Settings › About).</summary>
+    void ShowWelcome();
 
     /// <summary>Opens (or closes) the launcher: search apps, files and quick answers.</summary>
     void ToggleLauncher();

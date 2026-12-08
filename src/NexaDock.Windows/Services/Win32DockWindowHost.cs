@@ -23,6 +23,9 @@ public sealed class Win32DockWindowHost : IDockWindowHost, IDisposable
     private readonly DispatcherTimer _debounce;
     private readonly List<HwndSource> _sources = new();
     private readonly uint _appBarMessage = RegisterWindowMessage("NexaDock.AppBar");
+
+    /// <summary>Sent when Explorer (re)starts: its app bar list is new, so ours must be sent again.</summary>
+    private readonly uint _taskbarCreated = RegisterWindowMessage("TaskbarCreated");
     private readonly HashSet<IntPtr> _appBars = new();
     private bool _listening;
 
@@ -64,7 +67,44 @@ public sealed class Win32DockWindowHost : IDockWindowHost, IDisposable
         {
             _listening = true;
             SystemEvents.DisplaySettingsChanged += OnSystemDisplayChanged;
+            SystemEvents.PowerModeChanged += OnPowerModeChanged;
+            SystemEvents.SessionSwitch += OnSessionSwitch;
         }
+    }
+
+    /// <summary>
+    /// After sleep, unlock or a Remote Desktop connection, displays may have been re-detected and
+    /// the work area changed without a display-change message: place every bar again and send
+    /// the reservations anew.
+    /// </summary>
+    private void OnPowerModeChanged(object? sender, PowerModeChangedEventArgs e)
+    {
+        if (e.Mode == PowerModes.Resume)
+        {
+            _debounce.Dispatcher.BeginInvoke(ResendLater);
+        }
+    }
+
+    private void OnSessionSwitch(object? sender, SessionSwitchEventArgs e)
+    {
+        if (e.Reason is SessionSwitchReason.SessionUnlock or SessionSwitchReason.ConsoleConnect or SessionSwitchReason.RemoteConnect)
+        {
+            _debounce.Dispatcher.BeginInvoke(ResendLater);
+        }
+    }
+
+    private async void ResendLater()
+    {
+        await System.Threading.Tasks.Task.Delay(TimeSpan.FromSeconds(2));
+        _appBarPositions.Clear(); // send every reservation again, even if it looks unchanged
+        Invalidate();
+    }
+
+    /// <summary>Explorer dropped every registration: the next placement registers them again.</summary>
+    private void ForgetAppBars()
+    {
+        _appBars.Clear();
+        _appBarPositions.Clear();
     }
 
     public void SetBounds(IntPtr hwnd, PixelRect bounds)
@@ -310,6 +350,14 @@ public sealed class Win32DockWindowHost : IDockWindowHost, IDisposable
             return IntPtr.Zero;
         }
 
+        if (_taskbarCreated != 0 && msg == (int)_taskbarCreated)
+        {
+            _logger.LogInformation("Explorer restarted; registering the app bars again.");
+            ForgetAppBars();
+            Invalidate();
+            return IntPtr.Zero;
+        }
+
         switch (msg)
         {
             case WM_DISPLAYCHANGE:
@@ -359,6 +407,8 @@ public sealed class Win32DockWindowHost : IDockWindowHost, IDisposable
         }
 
         SystemEvents.DisplaySettingsChanged -= OnSystemDisplayChanged;
+        SystemEvents.PowerModeChanged -= OnPowerModeChanged;
+        SystemEvents.SessionSwitch -= OnSessionSwitch;
         _debounce.Stop();
     }
 }
