@@ -96,6 +96,12 @@
         <!-- Layered liquid glass over the native blur. All static brushes: nothing animates or
              re-renders unless the pointer moves over the bar.
              tint, rising glow, sheen, lens depth, pointer light, specular hairline, edge light. -->
+        <!-- Painted glass: the wallpaper behind the bar, blurred (only when DWM blur is off). -->
+        <Border x:Name="Wallpaper" CornerRadius="{Binding CornerRadius}" IsHitTestVisible="False" Visibility="Collapsed">
+            <Border.Background>
+                <ImageBrush x:Name="WallpaperBrush" Stretch="Fill" />
+            </Border.Background>
+        </Border>
         <Border x:Name="Glass" CornerRadius="{Binding CornerRadius}" Background="{Binding Brushes.Tint}" />
         <Border CornerRadius="{Binding CornerRadius}" Background="{Binding Brushes.InnerGlow}" IsHitTestVisible="False" />
         <Border CornerRadius="{Binding CornerRadius}" Background="{Binding Brushes.Sheen}" IsHitTestVisible="False" />
@@ -155,7 +161,7 @@
             </ItemsControl.ItemContainerStyle>
             <ItemsControl.ItemTemplate>
                 <DataTemplate>
-                    <Border Tag="TileHost" Style="{StaticResource TileHost}" ToolTipService.InitialShowDelay="700">
+                    <c:AccessibleTile Tag="TileHost" Style="{StaticResource TileHost}" ToolTipService.InitialShowDelay="700">
                         <Grid>
                             <!-- Pulse glow: the tile asks for attention. -->
                             <Border x:Name="PulseRing" Margin="-10,-1" CornerRadius="{DynamicResource Bar.TileRadius}"
@@ -163,7 +169,7 @@
                                     IsHitTestVisible="False" />
                             <ContentPresenter Content="{Binding}" ContentTemplateSelector="{StaticResource TileSelector}" VerticalAlignment="Center" />
                         </Grid>
-                    </Border>
+                    </c:AccessibleTile>
                     <DataTemplate.Triggers>
                         <MultiDataTrigger>
                             <MultiDataTrigger.Conditions>

@@ -85,4 +85,10 @@
 - [x] **Glass guard:** the blur is put back after display changes, sleep and unlock; painted glass when
       the graphics card stops hardware rendering
 - [x] Bars placed again after Explorer restarts, sleep, unlock and Remote Desktop
+- [x] **Accessibility:** every tile, app and panel button is a named, invokable button for screen readers
+- [x] **Memory** below 150 MB (was about 300 MB): chunked log reading, workstation GC with memory conservation
+- [x] **Installed apps entry:** NexaDock appears in Windows Settings › Apps and uninstalls from there
+- [x] **Painted glass** shows the blurred wallpaper when the Windows blur is off
+- [x] README install section and a short user guide (English and Croatian)
+- [ ] Live Outlook sign-in test with a real Microsoft account
 - MSIX package and signed releases (needs a paid code-signing certificate; not planned for now)

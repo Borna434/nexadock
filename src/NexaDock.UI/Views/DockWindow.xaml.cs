@@ -69,6 +69,10 @@ public partial class DockWindow : Window
     private FrameworkElement? _hoverElement;
     private AppsWidget? _hoverOwner;
     private readonly NexaDock.UI.Services.GlassGuard _glassGuard;
+    private readonly IDesktopCapture _desktopCapture;
+    private readonly DispatcherTimer _wallpaperDelay;
+    private readonly DispatcherTimer _wallpaperRefresh;
+    private int _wallpaperGeneration;
 
     private enum GestureMode
     {
@@ -90,9 +94,19 @@ public partial class DockWindow : Window
         BarTarget target,
         IScreenStripCapture stripCapture,
         NexaDock.UI.Services.GlassGuard glassGuard,
+        IDesktopCapture desktopCapture,
         ILogger<DockWindow> logger)
     {
         _glassGuard = glassGuard;
+        _desktopCapture = desktopCapture;
+        _wallpaperDelay = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(600) };
+        _wallpaperDelay.Tick += (_, _) =>
+        {
+            _wallpaperDelay.Stop();
+            RefreshWallpaper();
+        };
+        _wallpaperRefresh = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMinutes(5) };
+        _wallpaperRefresh.Tick += (_, _) => QueueWallpaper(); // slideshow wallpapers change without telling anyone
         _stripCapture = stripCapture;
         _refractionTimer = new DispatcherTimer(DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(100) };
         _refractionTimer.Tick += (_, _) => UpdateRefraction();
@@ -114,6 +128,15 @@ public partial class DockWindow : Window
 
         InitializeComponent();
         AllowDrop = true; // drag a shortcut from the desktop onto the bar to pin it
+
+        // Screen readers and Voice Access "click" a tile through its automation peer.
+        AddHandler(NexaDock.UI.Controls.AccessibleTile.InvokedEvent, new RoutedEventHandler((_, e) =>
+        {
+            if (e.OriginalSource is NexaDock.UI.Controls.AccessibleTile { DataContext: WidgetViewModel widget } tile)
+            {
+                OnTileClicked(widget, tile);
+            }
+        }));
         DataContext = _viewModel;
 
         _card = new CardWindow(backdrop, host, kind);
@@ -205,6 +228,12 @@ public partial class DockWindow : Window
         }
 
         _host.Attach(_hwnd, isMainBar: true);
+        if (_viewModel.Backdrop == BackdropKind.TranslucentFallback)
+        {
+            Microsoft.Win32.SystemEvents.UserPreferenceChanged += OnUserPreferenceChanged;
+            _wallpaperRefresh.Start();
+        }
+
         ApplyTheme(); // corner shape needs the window handle
         _viewModel.Start();
         _contentWatch.Start();
@@ -228,6 +257,9 @@ public partial class DockWindow : Window
     protected override void OnClosed(EventArgs e)
     {
         _refractionTimer.Stop();
+        _wallpaperDelay.Stop();
+        _wallpaperRefresh.Stop();
+        Microsoft.Win32.SystemEvents.UserPreferenceChanged -= OnUserPreferenceChanged;
         (_stripCapture as IDisposable)?.Dispose();
         _host.PlacementInvalidated -= OnPlacementInvalidated;
         _tracker.Changed -= OnWindowsChanged;
@@ -321,6 +353,7 @@ public partial class DockWindow : Window
 
         var top = settings.Edge == DockEdge.Top;
         ConfigureRefraction(settings, top);
+        QueueWallpaper();
         Resources["DockToolTipPlacement"] = top ? PlacementMode.Bottom : PlacementMode.Top;
         Resources["DockToolTipOffset"] = top ? 8.0 : -8.0;
         UpdateFullscreenState();
@@ -935,6 +968,91 @@ public partial class DockWindow : Window
         {
             _hoverTimer.Start();
         }
+    }
+
+    // ---- Painted glass ------------------------------------------------------------------------------
+
+    /// <summary>Downscale before blurring: cheaper, and the stretch back up adds its own softness.</summary>
+    private const int WallpaperScale = 4;
+
+    private void OnUserPreferenceChanged(object? sender, Microsoft.Win32.UserPreferenceChangedEventArgs e)
+    {
+        if (e.Category is Microsoft.Win32.UserPreferenceCategory.Desktop or Microsoft.Win32.UserPreferenceCategory.General)
+        {
+            Dispatcher.BeginInvoke(QueueWallpaper);
+        }
+    }
+
+    /// <summary>Waits for the bar to settle (moves come in bursts) before painting the wallpaper behind it.</summary>
+    private void QueueWallpaper()
+    {
+        if (_viewModel.Backdrop != BackdropKind.TranslucentFallback || _hwnd == IntPtr.Zero)
+        {
+            return;
+        }
+
+        _wallpaperDelay.Stop();
+        _wallpaperDelay.Start();
+    }
+
+    /// <summary>
+    /// Without DWM blur the bar is a flat tint. Painting the wallpaper behind it, blurred, under that
+    /// tint brings back most of the frosted look. Capture and blur run off the UI thread.
+    /// </summary>
+    private void RefreshWallpaper()
+    {
+        if (_viewModel.Backdrop != BackdropKind.TranslucentFallback || _monitor is null || !IsVisible || Root.ActualWidth <= 0)
+        {
+            return;
+        }
+
+        var glass = Root.TransformToAncestor(this).TransformBounds(new Rect(0, 0, Root.ActualWidth, Root.ActualHeight));
+        var scale = _monitor.DpiScale > 0 ? _monitor.DpiScale : 1;
+        var region = new PixelRect(
+            _bounds.X + (int)Math.Round(glass.X * scale),
+            _bounds.Y + (int)Math.Round(glass.Y * scale),
+            Math.Max(1, (int)Math.Round(glass.Width * scale)),
+            Math.Max(1, (int)Math.Round(glass.Height * scale)));
+        var generation = ++_wallpaperGeneration;
+        var capture = _desktopCapture;
+
+        _ = Task.Run(() =>
+        {
+            DesktopSample? sample = null;
+            try
+            {
+                sample = capture.Capture(region, WallpaperScale);
+                if (sample is not null)
+                {
+                    var radius = Math.Max(2, sample.Height / 3);
+                    NexaDock.Core.Theming.BoxBlur.Apply(sample.Bgra, sample.Width, sample.Height, radius);
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger.LogDebug(ex, "Wallpaper capture failed.");
+            }
+
+            Dispatcher.BeginInvoke(() =>
+            {
+                if (generation != _wallpaperGeneration)
+                {
+                    return; // the bar moved again meanwhile
+                }
+
+                if (sample is null)
+                {
+                    Wallpaper.Visibility = Visibility.Collapsed;
+                    return;
+                }
+
+                var bitmap = System.Windows.Media.Imaging.BitmapSource.Create(
+                    sample.Width, sample.Height, 96, 96, PixelFormats.Bgr32, null, sample.Bgra, sample.Width * 4);
+                bitmap.Freeze();
+                WallpaperBrush.ImageSource = bitmap;
+                Wallpaper.Visibility = Visibility.Visible;
+            }, DispatcherPriority.Background);
+        });
     }
 
     // ---- Liquid refraction --------------------------------------------------------------------------

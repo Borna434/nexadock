@@ -26,7 +26,21 @@ public sealed class ResourceWatch
         _timer.Tick += (_, _) => Sample();
     }
 
-    public void Start() => _timer.Start();
+    public void Start()
+    {
+        _timer.Start();
+
+        // Startup reads logs, icons and calendars once; give that memory back to Windows when
+        // things have settled instead of keeping it for the whole day.
+        var settle = new DispatcherTimer(DispatcherPriority.ApplicationIdle) { Interval = TimeSpan.FromSeconds(90) };
+        settle.Tick += (_, _) =>
+        {
+            settle.Stop();
+            System.Runtime.GCSettings.LargeObjectHeapCompactionMode = System.Runtime.GCLargeObjectHeapCompactionMode.CompactOnce;
+            GC.Collect(GC.MaxGeneration, GCCollectionMode.Aggressive, blocking: true, compacting: true);
+        };
+        settle.Start();
+    }
 
     private void Sample()
     {

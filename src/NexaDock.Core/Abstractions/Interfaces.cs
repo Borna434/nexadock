@@ -141,6 +141,16 @@ public interface IScreenStripCapture
     bool Capture(PixelRect region, byte[] bgra);
 }
 
+/// <summary>A downscaled copy of the desktop wallpaper behind a region (top-down BGRA).</summary>
+public sealed record DesktopSample(int Width, int Height, byte[] Bgra);
+
+/// <summary>Paints the desktop (wallpaper and icons, no windows) behind a region, for painted glass.</summary>
+public interface IDesktopCapture
+{
+    /// <summary>The desktop behind <paramref name="region"/> (screen pixels), shrunk by <paramref name="scale"/>; null on failure.</summary>
+    DesktopSample? Capture(PixelRect region, int scale);
+}
+
 /// <summary>Native window behaviour for the bar and its pop-ups.</summary>
 public interface IDockWindowHost
 {

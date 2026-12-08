@@ -1,0 +1,77 @@
+# NexaDock user guide
+
+A short tour for everyday use. [Hrvatska verzija](VODIC.md).
+
+## 1. Install
+
+1. Install the [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0) (x64) if
+   you don't have it.
+2. Download `NexaDock-win-x64.zip` from the
+   [latest release](https://github.com/Borna434/nexadock/releases/latest).
+3. Unzip it to `%LOCALAPPDATA%\Programs\NexaDock` and start `NexaDock.exe`.
+   (Or, from a copy of the source: `powershell -ExecutionPolicy Bypass -File tools\install.ps1`.)
+
+Windows SmartScreen may warn that the publisher is unknown, because NexaDock is not code-signed.
+Choose **More info › Run anyway**.
+
+On the first start a **welcome** window asks for your language, the bar's edge and size, whether to
+replace the Windows taskbar and whether to start with Windows. You can change all of it later.
+
+## 2. Find your way around
+
+| To… | Do this |
+| --- | --- |
+| Open a widget's details | Click its tile |
+| Open Settings | Right-click an empty spot on the bar › **Settings** |
+| Add or remove widgets | Right-click the bar › **Widgets…** |
+| Reorder widgets | Drag a tile along the bar |
+| Move the bar to the top, bottom or another display | Drag the bar by an empty spot |
+| Pin an app | Right-click a running app › **Pin to bar**, or drag a shortcut onto the bar |
+| See a window before switching | Hover a running app |
+| Search apps and files | **Alt+Space** |
+| Clipboard history | **Win+Alt+V** |
+| Switch profile (Work, Gaming…) | Right-click the bar › **Profile** |
+
+## 3. Pulse: when the bar asks for attention
+
+A tile glows when something needs you: low battery, a full disk, a busy CPU, a meeting in
+10 minutes, a finished timer, a new NexaDock version. Click the glowing tile or the Pulse capsule
+to see the alert and dismiss it.
+
+## 4. Connect your calendars
+
+Settings › **Calendars**:
+- **Google:** paste your own OAuth client, then **Sign in with Google** (steps in the
+  [README](../README.md#google-calendar-setup)).
+- **Outlook:** register a free app in Microsoft Entra, paste its ID, then **Sign in with Microsoft**
+  (steps in the [README](../README.md#outlook-calendar-setup)).
+- **iCal:** paste any calendar's iCal address.
+
+Events show in the Clock card, in the Up Next widget and as a Pulse before meetings.
+
+## 5. Look
+
+Settings › **Appearance**: style (Liquid Glass, Onyx, Pearl, Midnight, Aurora), size, opacity,
+spacing, edge gap and reduced motion.
+
+Without the Windows blur (turned off, or a graphics driver that drops it) NexaDock paints its own
+glass: your wallpaper, blurred, under the tint.
+
+## 6. Keyboard and screen readers
+
+Every tile and app is a button for Narrator, NVDA and Voice Access: its name says what it is, and
+"needs attention" when it glows. Invoking it does the same as a click.
+
+## 7. Updates, backup and help
+
+- **Updates:** Settings › About › **Install and restart** when a new version is out. Settings and
+  data are kept.
+- **Backup:** Settings › About › **Export settings…** / **Import settings…**.
+- **Something went wrong?** Settings › About › **Copy diagnostic report** and paste it into an
+  [issue](https://github.com/Borna434/nexadock/issues). Links are shortened; no sign-ins or passwords
+  are included.
+
+## 8. Uninstall
+
+Windows Settings › **Apps › Installed apps › NexaDock › Uninstall**. NexaDock asks whether to keep
+your settings, to-dos and notes. The Windows taskbar is restored.

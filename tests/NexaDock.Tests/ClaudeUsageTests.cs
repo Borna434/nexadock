@@ -131,6 +131,30 @@ public sealed class ClaudeLogReaderTests : IDisposable
     }
 
     [Fact]
+    public void Reads_big_logs_in_pieces_including_very_long_lines()
+    {
+        var file = Path.Combine(_root, "proj", "big.jsonl");
+        var sb = new System.Text.StringBuilder();
+        var filler = "{\"type\":\"user\",\"message\":{\"content\":\"" + new string('x', 3000) + "\"}}\n";
+        for (var i = 0; i < 400; i++)
+        {
+            sb.Append(filler);
+            if (i % 50 == 0)
+            {
+                sb.Append(Line("m" + i, "r" + i, i)).Append('\n');
+            }
+        }
+
+        // One line longer than the 1 MB piece.
+        sb.Append(Line("long", "rl", 9).Replace("secret text", new string('y', 1_500_000))).Append('\n');
+        File.WriteAllText(file, sb.ToString());
+
+        var entries = new ClaudeLogReader([_root], null, _time).ReadRecent();
+        Assert.Equal(9, entries.Count);
+        Assert.Contains(entries, e => e.Key.StartsWith("long", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void Old_entries_are_dropped()
     {
         File.WriteAllText(Path.Combine(_root, "proj", "s.jsonl"),

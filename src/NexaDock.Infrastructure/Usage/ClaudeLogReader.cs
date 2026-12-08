@@ -109,46 +109,75 @@ public sealed class ClaudeLogReader : IClaudeUsageSource
                 return;
             }
 
-            using var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            using var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 1, FileOptions.SequentialScan);
             stream.Seek(offset, SeekOrigin.Begin);
-            var buffer = new byte[stream.Length - offset];
-            var read = stream.ReadAtLeast(buffer, buffer.Length, throwOnEndOfStream: false);
 
-            // Only complete lines: a trailing line without '\n' may still be being written.
-            var lastNewline = Array.LastIndexOf(buffer, (byte)'\n', read - 1);
-            if (lastNewline < 0)
+            // Read in 1 MB pieces: a big session log must not become one huge array that the
+            // runtime keeps around afterwards. Only complete lines count; a trailing line without
+            // a newline may still be being written and is read next time.
+            var buffer = System.Buffers.ArrayPool<byte>.Shared.Rent(ChunkBytes);
+            var filled = 0;
+            var consumed = offset;
+            try
             {
-                return;
-            }
-
-            var start = 0;
-            for (var i = 0; i <= lastNewline; i++)
-            {
-                if (buffer[i] != (byte)'\n')
+                while (true)
                 {
-                    continue;
-                }
-
-                var length = i - start;
-                if (length > 0 && Contains(buffer.AsSpan(start, length), UsageMarker))
-                {
-                    var line = Encoding.UTF8.GetString(buffer, start, length).TrimEnd('\r');
-                    if (Parse(line) is { } entry && entry.Timestamp >= cutoff)
+                    if (filled == buffer.Length)
                     {
-                        _entries[entry.Key] = entry; // later lines carry the final usage numbers
+                        var bigger = System.Buffers.ArrayPool<byte>.Shared.Rent(buffer.Length * 2); // one very long line
+                        Buffer.BlockCopy(buffer, 0, bigger, 0, filled);
+                        System.Buffers.ArrayPool<byte>.Shared.Return(buffer);
+                        buffer = bigger;
                     }
-                }
 
-                start = i + 1;
+                    var n = stream.Read(buffer, filled, buffer.Length - filled);
+                    if (n == 0)
+                    {
+                        break;
+                    }
+
+                    filled += n;
+                    var start = 0;
+                    while (true)
+                    {
+                        var newline = Array.IndexOf(buffer, (byte)'\n', start, filled - start);
+                        if (newline < 0)
+                        {
+                            break;
+                        }
+
+                        var length = newline - start;
+                        if (length > 0 && Contains(buffer.AsSpan(start, length), UsageMarker))
+                        {
+                            var line = Encoding.UTF8.GetString(buffer, start, length).TrimEnd((char)13);
+                            if (Parse(line) is { } entry && entry.Timestamp >= cutoff)
+                            {
+                                _entries[entry.Key] = entry; // later lines carry the final usage numbers
+                            }
+                        }
+
+                        start = newline + 1;
+                    }
+
+                    consumed += start;
+                    Buffer.BlockCopy(buffer, start, buffer, 0, filled - start);
+                    filled -= start;
+                }
+            }
+            finally
+            {
+                System.Buffers.ArrayPool<byte>.Shared.Return(buffer);
             }
 
-            _offsets[file] = offset + lastNewline + 1;
+            _offsets[file] = consumed;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             _logger.LogDebug(ex, "Cannot read {File}.", file);
         }
     }
+
+    private const int ChunkBytes = 1 << 20;
 
     private static readonly byte[] UsageMarker = Encoding.UTF8.GetBytes("\"usage\"");
 

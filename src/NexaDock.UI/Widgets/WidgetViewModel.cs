@@ -32,6 +32,23 @@ public abstract partial class WidgetViewModel : ObservableObject, IDisposable
 
     public string Name => Descriptor.Name;
 
+    /// <summary>The widget's name in the interface language, for screen readers.</summary>
+    public virtual string AccessibleName
+    {
+        get
+        {
+            var key = $"widget.{TypeId}.name";
+            var text = Localization.Loc.T(key);
+            var name = string.IsNullOrEmpty(text) || text == key ? Name : text;
+            return IsPulsing ? $"{name} ({Localization.Loc.T("a11y.attention")})" : name;
+        }
+    }
+
+    /// <summary>What the tile shows right now, read after the name; widgets override it.</summary>
+    public virtual string? AccessibleStatus => null;
+
+    public override string ToString() => AccessibleName;
+
     /// <summary>Whether clicking the tile opens a card.</summary>
     public virtual bool HasCard => false;
 

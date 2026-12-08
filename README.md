@@ -7,11 +7,24 @@ apps, and live widgets in one glass strip, optionally replacing the Windows task
 
 ![NexaDock bar in Croatian with Phase 3 widgets](docs/images/bar-phase3-hr.jpg)
 
-> **Status:** 0.5.0. A real taskbar replacement: apps centred like Windows 11, notification icons,
-> a bar on every display, Google Calendar, liquid glass, search (Alt+Space), clipboard history
-> (Win+Alt+V), colours from your wallpaper, backup and automatic updates.
+> **Status:** 0.8, on the way to 1.0. A real taskbar replacement: apps centred like Windows 11,
+> notification icons, a bar on every display, Google and Outlook calendars, liquid glass, search
+> (Alt+Space), clipboard history (Win+Alt+V), backup, crash reports and automatic updates.
+> New here? Read the **[user guide](docs/USER-GUIDE.md)** ([hrvatski](docs/VODIC.md)).
 > See [ROADMAP.md](ROADMAP.md) for what comes next and [ARCHITECTURE.md](ARCHITECTURE.md) for the
 > design.
+
+## Install
+
+1. Install the [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0) (x64).
+2. Download `NexaDock-win-x64.zip` from the
+   [latest release](https://github.com/Borna434/nexadock/releases/latest), unzip it to
+   `%LOCALAPPDATA%\Programs\NexaDock` and start `NexaDock.exe`.
+3. NexaDock is not code-signed, so SmartScreen may say the publisher is unknown: **More info ›
+   Run anyway**.
+
+It then updates itself (Settings › About), appears in Windows Settings › **Apps › Installed apps**,
+and can be uninstalled from there like any other app.
 
 ## What it does
 
@@ -83,6 +96,8 @@ apps, and live widgets in one glass strip, optionally replacing the Windows task
 - **Calendars** (Settings › **Calendars**):
   - **Google account:** sign in once and every calendar appears in its own colour. Tick the
     calendars the bar should show. See [Google Calendar setup](#google-calendar-setup).
+  - **Outlook / Microsoft 365:** the same for a Microsoft account. See
+    [Outlook calendar setup](#outlook-calendar-setup).
   - **iCal addresses** of any other calendar. You can paste several at once.
   - The Clock card shows the coming week. The Up Next widget shows the next event, and Pulse
     lights up 10 minutes before a meeting.
@@ -91,6 +106,8 @@ apps, and live widgets in one glass strip, optionally replacing the Windows task
   - Clicks, double clicks and right-click menus go straight to the app.
 - **A bar on every display:** each display gets its own bar with its own widgets.
   - Its Apps widget shows the windows open on that display.
+  - Each extra bar can have its own edge (top or bottom) and size, or follow the main bar.
+  - Or show the same widgets and every open app on each display.
   - Switch it off in Settings › Position & behavior › **Show a bar on every display**.
 - **Liquid glass:** a specular edge, lens depth, light on tile edges and a soft light that follows
   the pointer. None of this costs anything while the bar is idle.
@@ -98,6 +115,13 @@ apps, and live widgets in one glass strip, optionally replacing the Windows task
     the glass edge.
   - It reads a thin screen strip only while the bar is visible, and only redraws when that strip
     changes (about 0.2 % CPU).
+- **Painted glass:** when the Windows blur is off (or a graphics driver drops it), NexaDock paints
+  the wallpaper behind the bar, blurred, under its tint. It is captured once per move or wallpaper
+  change, so it costs nothing while idle.
+- **Accessible:** every tile and app is a named button for Narrator, NVDA and Voice Access, with
+  "needs attention" while it glows.
+- **Crash reports:** errors are saved locally; Settings › About › **Copy diagnostic report** puts
+  the details on the clipboard with links shortened and no sign-ins.
 - **Backup:** Settings › About › **Export settings…** and **Import settings…** save or restore
   the layout, profiles, pinned apps, look, to-dos, notes and calendar links. Sign-ins are not
   included.
@@ -166,7 +190,10 @@ dotnet publish src/NexaDock.App -c Release -r win-x64 --self-contained false -o 
 powershell -ExecutionPolicy Bypass -File tools\install.ps1
 ```
 
-`tools\uninstall.ps1` removes the program, the shortcut and the startup entry. Settings, to-dos and
+An installed copy registers itself under Windows Settings › Apps › Installed apps; uninstalling it
+there (or `NexaDock.exe --uninstall`) asks whether to keep your data.
+
+`tools\uninstall.ps1` also removes the program, the shortcut and the startup entry. Settings, to-dos and
 notes are kept unless you add `-RemoveData`.
 
 ```powershell
@@ -187,8 +214,6 @@ Releases are automated: push a tag `v<version>` (for example `v0.4.1`) that matc
 `docs/release-notes/v<version>.md`. Installed copies find the release, verify the SHA-256 and update
 themselves.
 
-GitHub only serves releases of a **public** repository without signing in. While the repository is
-private, update with `tools\install.ps1` instead.
 
 ### Options
 
@@ -196,6 +221,7 @@ private, update with `tools\install.ps1` instead.
 | --- | --- |
 | `NexaDock.exe --exit` | Closes a running NexaDock cleanly (restores the taskbar if it was replaced). |
 | `NexaDock.exe --wait-for <pid>` | Starts once process `<pid>` has exited (used by restart and updates). |
+| `NexaDock.exe --uninstall [--quiet]` | Removes the installed copy (asks whether to keep settings and data). |
 | `NexaDock.exe --settings` | Opens Settings. Also works while NexaDock is running: the running instance opens it. |
 | `NEXADOCK_BACKDROP=fallback` | Forces the translucent (no-blur) surface, for testing. |
 | `NEXADOCK_DATA_DIR=<path>` | Stores the database and logs in `<path>` instead of `%LOCALAPPDATA%\NexaDock`. |
@@ -236,6 +262,22 @@ While the Google project is in **Testing**, Google asks you to sign in again eve
 reminds you when that happens. Publishing the app (Audience › Publish app) removes the limit, but
 Google may then ask for a home page and a privacy policy.
 
+## Outlook calendar setup
+
+Microsoft needs an app registration for any app that reads Outlook calendars. It is free and takes
+two minutes in the [Microsoft Entra admin center](https://entra.microsoft.com/#view/Microsoft_AAD_RegisteredApps/ApplicationsListBlade)
+(sign in with the same Microsoft account):
+
+1. **New registration**, name it "NexaDock".
+2. Supported account types: **Accounts in any organizational directory and personal Microsoft
+   accounts**.
+3. Redirect URI: platform **Public client/native (mobile & desktop)**, address `http://localhost`.
+4. **Register**, then copy the **Application (client) ID** into NexaDock › Settings › Calendars ›
+   Outlook › **Save**.
+5. Click **Sign in with Microsoft** and allow reading your calendars.
+
+No client secret is needed; NexaDock uses PKCE.
+
 ## Privacy
 
 - **Weather:** only the city name you enter, and its coordinates, are sent to
@@ -244,6 +286,8 @@ Google may then ask for a home page and a privacy policy.
   - Sign-in happens in your browser; NexaDock never sees your password.
   - The sign-in token and client secret are stored encrypted for your Windows account.
   - **Sign out** also revokes NexaDock's access.
+- **Outlook:** read-only access (`Calendars.Read`) through your own app registration, signed in
+  in your browser. The token is stored encrypted for your Windows account.
 - **iCal links** are fetched directly from their address. Treat a secret address like a password.
 - **Updates:** NexaDock asks GitHub's public API for the latest release. Nothing about you is sent.
 - **Everything else is read locally:** the window list, media sessions, CPU, memory, battery,
@@ -258,8 +302,6 @@ Google may then ask for a home page and a privacy policy.
   devices are not included, because their usage is not stored locally.
 - **Google sign-in** expires every 7 days while your Google project is in Testing (see
   [Google Calendar setup](#google-calendar-setup)).
-- **Extra bars** use the main bar's edge and size. They were tested with unit tests; check a live
-  second display yourself.
 - **Audio output device:** the Volume widget changes the default device but cannot switch to
   another device. Windows has no documented API for that.
 - **Brightness:**
@@ -273,7 +315,10 @@ Google may then ask for a home page and a privacy policy.
     are unit-tested.
 
 - **Native corners:** with the native blur, the bar uses the DWM corner radius (~8 px). The fully
-  rounded pill shape exists only in the translucent fallback.
+  rounded pill shape exists only in the painted glass.
+- **Painted glass** shows the wallpaper, not the windows behind the bar (Windows offers no way to
+  blur them without its own blur).
+- **Not code-signed:** SmartScreen may warn on first start.
 - **Notification icons:** the system's own icons (network, volume, battery) are part of Windows 11's
   Quick Settings, not of the notification area. The Control Center widget has its own panels for them.
 - **Wi-Fi names need location access:** since Windows 11 24H2, Windows shows network names to apps

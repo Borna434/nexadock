@@ -58,6 +58,15 @@ public partial class App : Application
             }
         }
 
+        if (e.Args.Contains("--uninstall", StringComparer.OrdinalIgnoreCase))
+        {
+            // From Settings › Apps: this process never shows a bar.
+            Loc.Apply(Core.Models.AppLanguage.System);
+            Uninstaller.Run(quiet: e.Args.Contains("--quiet", StringComparer.OrdinalIgnoreCase));
+            Shutdown(0);
+            return;
+        }
+
         _singleInstance = new Mutex(initiallyOwned: true, ProductInfo.SingleInstanceMutexName, out var isFirst);
         if (isFirst && e.Args.Contains("--exit", StringComparer.OrdinalIgnoreCase))
         {
@@ -137,6 +146,7 @@ public partial class App : Application
         services.AddSingleton<ResourceWatch>();
         services.AddSingleton<IDockWindowHost, Win32DockWindowHost>();
         services.AddTransient<IScreenStripCapture, ScreenStripCapture>();
+        services.AddSingleton<IDesktopCapture, DesktopCapture>();
         services.AddSingleton<IIconProvider, ShellIconProvider>();
         services.AddSingleton<IAppLauncher, ShellAppLauncher>();
         services.AddSingleton<IShortcutCatalog, ShortcutCatalog>();
@@ -246,6 +256,7 @@ public partial class App : Application
         ApplyTrayTexts();
         _host.Services.GetRequiredService<ProfileCoordinator>().Start();
         _host.Services.GetRequiredService<ResourceWatch>().Start();
+        Task.Run(Uninstaller.Register); // the entry in Settings › Apps, kept current after updates
         ReportNewCrash(shell);
 
         if (e.Args.Contains("--settings", StringComparer.OrdinalIgnoreCase))

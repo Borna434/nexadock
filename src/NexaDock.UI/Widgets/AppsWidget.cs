@@ -389,8 +389,17 @@ public sealed partial class AppItemViewModel : ObservableObject
         ToolTip = windows.Count == 0 ? name : null;
         OnPropertyChanged(nameof(Monogram));
         OnPropertyChanged(nameof(Windows));
+        OnPropertyChanged(nameof(AccessibleName));
     }
 
     [RelayCommand]
     private void Click() => _click(this);
+
+    /// <summary>"Chrome, running, 2 windows" for screen readers.</summary>
+    public string AccessibleName =>
+        !IsRunning ? Name
+        : WindowCount > 1 ? Localization.Loc.F("a11y.appWindows", Name, WindowCount)
+        : Localization.Loc.F("a11y.appRunning", Name);
+
+    public override string ToString() => AccessibleName;
 }
