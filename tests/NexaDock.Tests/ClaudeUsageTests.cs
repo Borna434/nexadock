@@ -165,6 +165,21 @@ public class ClaudeLimitsClientTests
     private static readonly DateTimeOffset Now = new(2026, 11, 26, 20, 0, 0, TimeSpan.Zero);
 
     [Fact]
+    public void Backs_off_for_retry_after_or_five_minutes()
+    {
+        using var plain = new System.Net.Http.HttpResponseMessage((System.Net.HttpStatusCode)429);
+        Assert.Equal(TimeSpan.FromMinutes(5), ClaudeLimitsClient.BackoffFor(plain));
+
+        using var told = new System.Net.Http.HttpResponseMessage((System.Net.HttpStatusCode)429);
+        told.Headers.RetryAfter = new System.Net.Http.Headers.RetryConditionHeaderValue(TimeSpan.FromSeconds(120));
+        Assert.Equal(TimeSpan.FromSeconds(120), ClaudeLimitsClient.BackoffFor(told));
+
+        using var huge = new System.Net.Http.HttpResponseMessage((System.Net.HttpStatusCode)429);
+        huge.Headers.RetryAfter = new System.Net.Http.Headers.RetryConditionHeaderValue(TimeSpan.FromHours(5));
+        Assert.Equal(TimeSpan.FromMinutes(30), ClaudeLimitsClient.BackoffFor(huge));
+    }
+
+    [Fact]
     public void Parses_five_hour_and_weekly_percentages()
     {
         var limits = ClaudeLimitsClient.Parse(
