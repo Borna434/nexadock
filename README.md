@@ -209,7 +209,8 @@ powershell -ExecutionPolicy Bypass -File tools\package.ps1
 ```
 
 Releases are automated: push a tag `v<version>` (for example `v0.4.1`) that matches
-`ProductInfo.Version` and `Directory.Build.props`. The **Release** workflow
+`<Version>` in `Directory.Build.props` (the only place the version is written; the app reads it
+from its own assembly). The **Release** workflow
 (`.github/workflows/release.yml`) tests, packages and publishes it, with notes from
 `docs/release-notes/v<version>.md`. Installed copies find the release, verify the SHA-256 and update
 themselves.

@@ -5,7 +5,11 @@ public static class ProductInfo
 {
     public const string Name = "NexaDock";
     public const string Tagline = "Smart Liquid Glass bar for Windows";
-    public const string Version = "0.8.2";
+    /// <summary>
+    /// The app version. Its only source is &lt;Version&gt; in Directory.Build.props, which the build
+    /// stamps into the assembly; the "+commit" suffix the SDK appends is dropped.
+    /// </summary>
+    public static string Version { get; } = ReadVersion();
     public const string Phase = "Phase 5";
 
     /// <summary>Folder under %LOCALAPPDATA% that holds the database and logs.</summary>
@@ -22,4 +26,24 @@ public static class ProductInfo
     public const string UpdateRepository = "Borna434/nexadock";
 
     public static string DisplayTitle => $"{Name} {Version}";
+
+    internal static string ReadVersion()
+    {
+        var assembly = typeof(ProductInfo).Assembly;
+        var informational = System.Reflection.CustomAttributeExtensions
+            .GetCustomAttribute<System.Reflection.AssemblyInformationalVersionAttribute>(assembly)?.InformationalVersion;
+        return CleanVersion(informational) ?? assembly.GetName().Version?.ToString(3) ?? "0.0.0";
+    }
+
+    /// <summary>"0.8.3+5f1c2ab" → "0.8.3"; empty → null.</summary>
+    public static string? CleanVersion(string? informational)
+    {
+        if (string.IsNullOrWhiteSpace(informational))
+        {
+            return null;
+        }
+
+        var plus = informational.IndexOf('+');
+        return (plus >= 0 ? informational[..plus] : informational).Trim();
+    }
 }

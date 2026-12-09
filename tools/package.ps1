@@ -6,7 +6,7 @@
     Publishes Release (win-x64, framework-dependent, needs the .NET 10 Desktop Runtime) and writes:
       dist\NexaDock-win-x64.zip          the app; attach it to the GitHub release
       dist\NexaDock-win-x64.zip.sha256   its SHA-256; attach it too (the updater checks it)
-    Tag the release "v<version>" (for example v0.4.0), matching ProductInfo.Version.
+    Tag the release "v<version>" (for example v0.4.0), matching <Version> in Directory.Build.props.
 
 .EXAMPLE
     powershell -ExecutionPolicy Bypass -File tools\package.ps1
@@ -32,7 +32,7 @@ Remove-Item $staging -Recurse -Force
 $hash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant()
 Set-Content -Path "$zip.sha256" -Value "$hash  NexaDock-win-x64.zip" -Encoding ascii -NoNewline
 
-$version = (Select-String -Path (Join-Path $root 'src\NexaDock.Core\ProductInfo.cs') -Pattern 'Version = "([^"]+)"').Matches[0].Groups[1].Value
+$version = ([xml](Get-Content (Join-Path $root 'Directory.Build.props'))).Project.PropertyGroup.Version
 Write-Host ''
 Write-Host "Package: $zip ($([math]::Round((Get-Item $zip).Length / 1MB, 1)) MB)"
 Write-Host "SHA-256: $hash"

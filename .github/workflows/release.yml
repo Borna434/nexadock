@@ -23,10 +23,9 @@ jobs:
         shell: pwsh
         run: |
           $tag = '${{ github.ref_name }}'.TrimStart('v')
-          $app = (Select-String -Path src/NexaDock.Core/ProductInfo.cs -Pattern 'Version = "([^"]+)"').Matches[0].Groups[1].Value
           $props = ([xml](Get-Content Directory.Build.props)).Project.PropertyGroup.Version
-          if ($tag -ne $app -or $tag -ne $props) {
-            throw "Tag v$tag does not match ProductInfo.Version ($app) and Directory.Build.props ($props)."
+          if ($tag -ne $props) {
+            throw "Tag v$tag does not match <Version> in Directory.Build.props ($props)."
           }
 
       - name: Test
