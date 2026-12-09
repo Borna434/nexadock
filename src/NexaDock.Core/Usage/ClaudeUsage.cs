@@ -185,7 +185,20 @@ public static class ClaudeUsageCalculator
 }
 
 /// <summary>One plan limit as Claude reports it: how much is used (0–100) and when it resets.</summary>
-public sealed record PlanLimit(double Percent, DateTimeOffset? ResetsAt);
+public sealed record PlanLimit(double Percent, DateTimeOffset? ResetsAt)
+{
+    /// <summary>From this whole percentage up, Pulse warns about the 5-hour limit.</summary>
+    public const int PulseThreshold = 90;
+
+    /// <summary>
+    /// The whole percentage Claude's own usage screen shows: truncated, not rounded
+    /// (95.6 is 95 there, so it must not read 96 on the bar).
+    /// </summary>
+    public int Shown => (int)Math.Floor(Math.Clamp(Percent, 0, 100));
+
+    /// <summary>True when the limit is close enough to its end that Pulse should say so.</summary>
+    public bool NeedsPulse => Shown >= PulseThreshold;
+}
 
 /// <summary>The Claude plan limits shown in Claude's own usage screen.</summary>
 public sealed record ClaudePlanLimits(PlanLimit? FiveHour, PlanLimit? Weekly, DateTimeOffset FetchedAt);

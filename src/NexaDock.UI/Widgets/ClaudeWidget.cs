@@ -198,8 +198,8 @@ public sealed partial class ClaudeWidget : WidgetViewModel
         HasLimits = HasFiveHour || HasWeekly;
         FiveHourPercent = five?.Percent ?? 0;
         WeeklyPercent = week?.Percent ?? 0;
-        FiveHourText = five is null ? "–" : Pct(five.Percent);
-        WeeklyText = week is null ? "–" : Pct(week.Percent);
+        FiveHourText = five is null ? "–" : Pct(five);
+        WeeklyText = week is null ? "–" : Pct(week);
         FiveHourReset = Reset(five, now, weekday: false);
         WeeklyReset = Reset(week, now, weekday: true);
         RingValue = HasFiveHour ? FiveHourPercent : WindowProgress;
@@ -211,7 +211,7 @@ public sealed partial class ClaudeWidget : WidgetViewModel
         }
     }
 
-    private static string Pct(double p) => p.ToString("0", Loc.Instance.Culture) + "%";
+    private static string Pct(PlanLimit limit) => limit.Shown.ToString(Loc.Instance.Culture) + "%";
 
     private static string Reset(PlanLimit? limit, DateTimeOffset now, bool weekday)
     {
@@ -229,6 +229,28 @@ public sealed partial class ClaudeWidget : WidgetViewModel
 
     private void UpdatePulse()
     {
+        var now = DateTimeOffset.UtcNow;
+
+        // With the real plan limit known, warn only about that: the same number Claude shows.
+        if (_limits?.FiveHour is { } five)
+        {
+            if (five.NeedsPulse)
+            {
+                var pct = five.Shown.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                var alert = five.ResetsAt is { } at && at > now
+                    ? new PulseAlert("claude", WidgetTypes.Claude, PulseSeverity.Info, "pulse.claudeLimit", [pct, Duration(at - now)], 0xE945)
+                    : new PulseAlert("claude", WidgetTypes.Claude, PulseSeverity.Info, "pulse.claudeLimitNoReset", [pct], 0xE945);
+                _pulse.Raise(alert);
+            }
+            else
+            {
+                _pulse.Clear("claude");
+            }
+
+            return;
+        }
+
+        // Without a sign-in there is no plan limit; fall back to the user's own busiest session.
         var s = _summary;
         if (s.ActiveBlock is { } b && s.ActiveShareOfRecord is >= 90 && s.LargestBlockTokens >= MinimumRecordForPulse)
         {

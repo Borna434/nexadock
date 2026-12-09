@@ -252,3 +252,23 @@ public class ClaudeCredentialsTests
         Assert.Equal("r1", (string?)oauth["refreshToken"]);
     }
 }
+
+public class PlanLimitTests
+{
+    [Theory]
+    [InlineData(95.6, 95)] // Claude shows 95, not 96
+    [InlineData(58.9, 58)]
+    [InlineData(100, 100)]
+    [InlineData(0.4, 0)]
+    [InlineData(112, 100)]
+    [InlineData(-3, 0)]
+    public void Shown_percent_is_truncated_like_Claudes_own_screen(double raw, int shown) =>
+        Assert.Equal(shown, new PlanLimit(raw, null).Shown);
+
+    [Theory]
+    [InlineData(89.9, false)]
+    [InlineData(90, true)]
+    [InlineData(95.6, true)]
+    public void Pulse_follows_the_shown_percent(double raw, bool pulse) =>
+        Assert.Equal(pulse, new PlanLimit(raw, null).NeedsPulse);
+}
