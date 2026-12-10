@@ -900,7 +900,7 @@ public partial class DockWindow : Window
 
         menu.Items.Add(Item(Loc.T("menu.search"), () => _viewModel.OpenLauncherCommand.Execute(null)));
         menu.Items.Add(Item(Loc.T("menu.settings"), () => _viewModel.OpenSettingsCommand.Execute(null)));
-        menu.Items.Add(Item(Loc.T("menu.taskbar"), OpenWindowsTaskbarSettings));
+        menu.Items.Add(Item(Loc.T("menu.taskManager"), OpenTaskManager));
         menu.Items.Add(new Separator());
         menu.Items.Add(Item(Loc.T("menu.exit"), () => _viewModel.ExitCommand.Execute(null)));
 
@@ -923,16 +923,16 @@ public partial class DockWindow : Window
     [System.Runtime.InteropServices.DllImport("user32.dll")]
     private static extern bool SetForegroundWindow(IntPtr hwnd);
 
-    /// <summary>Opens the Windows taskbar settings page, where the taskbar is managed.</summary>
-    private static void OpenWindowsTaskbarSettings()
+    /// <summary>Opens Windows Task Manager, as the taskbar's own menu does.</summary>
+    private static void OpenTaskManager()
     {
         try
         {
-            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("ms-settings:taskbar") { UseShellExecute = true });
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("taskmgr.exe") { UseShellExecute = true });
         }
         catch (System.ComponentModel.Win32Exception)
         {
-            // Settings app unavailable: nothing sensible to show, so the click does nothing.
+            // Cancelled UAC prompt or Task Manager disabled by policy: nothing to do.
         }
     }
 
