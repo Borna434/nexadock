@@ -899,10 +899,8 @@ public partial class DockWindow : Window
         }
 
         menu.Items.Add(Item(Loc.T("menu.search"), () => _viewModel.OpenLauncherCommand.Execute(null)));
-        menu.Items.Add(Item(Loc.T("menu.widgets"), () => _viewModel.OpenWidgetsCommand.Execute(null)));
-        menu.Items.Add(Item(Loc.T("menu.arrange"), _viewModel.ArrangeWidgets));
         menu.Items.Add(Item(Loc.T("menu.settings"), () => _viewModel.OpenSettingsCommand.Execute(null)));
-        menu.Items.Add(Item(Loc.T("menu.hide"), () => _viewModel.HideDockCommand.Execute(null)));
+        menu.Items.Add(Item(Loc.T("menu.taskbar"), OpenWindowsTaskbarSettings));
         menu.Items.Add(new Separator());
         menu.Items.Add(Item(Loc.T("menu.exit"), () => _viewModel.ExitCommand.Execute(null)));
 
@@ -924,6 +922,19 @@ public partial class DockWindow : Window
 
     [System.Runtime.InteropServices.DllImport("user32.dll")]
     private static extern bool SetForegroundWindow(IntPtr hwnd);
+
+    /// <summary>Opens the Windows taskbar settings page, where the taskbar is managed.</summary>
+    private static void OpenWindowsTaskbarSettings()
+    {
+        try
+        {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("ms-settings:taskbar") { UseShellExecute = true });
+        }
+        catch (System.ComponentModel.Win32Exception)
+        {
+            // Settings app unavailable: nothing sensible to show, so the click does nothing.
+        }
+    }
 
     private static MenuItem Item(string header, Action action, bool enabled = true)
     {
