@@ -123,6 +123,11 @@ public partial class CardWindow : Window
         }
 
         _outsideClicks ??= _host.ObserveMouseDown(CheckDismiss);
+
+        if (widget.FocusTextOnOpen && FindFirstTextBox(this) is { } box)
+        {
+            EnableKeyboard(box);
+        }
     }
 
     private bool _keyboard;
@@ -134,12 +139,35 @@ public partial class CardWindow : Window
         // Typing needs a focusable window: switch on keyboard input only when a text field is clicked.
         if (!_keyboard && Current?.WantsKeyboard == true && FindTextBox(e.OriginalSource as DependencyObject) is { } box)
         {
-            _keyboard = true;
-            _host.SetKeyboardInput(_hwnd, true);
-            Activate();
-            box.Focus();
-            System.Windows.Input.Keyboard.Focus(box);
+            EnableKeyboard(box);
         }
+    }
+
+    private void EnableKeyboard(System.Windows.Controls.Control box)
+    {
+        _keyboard = true;
+        _host.SetKeyboardInput(_hwnd, true);
+        Activate();
+        box.Focus();
+        System.Windows.Input.Keyboard.Focus(box);
+    }
+
+    private static System.Windows.Controls.Control? FindFirstTextBox(DependencyObject d)
+    {
+        if (d is System.Windows.Controls.TextBox { IsVisible: true } box)
+        {
+            return box;
+        }
+
+        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(d); i++)
+        {
+            if (FindFirstTextBox(VisualTreeHelper.GetChild(d, i)) is { } found)
+            {
+                return found;
+            }
+        }
+
+        return null;
     }
 
     protected override void OnPreviewKeyDown(System.Windows.Input.KeyEventArgs e)

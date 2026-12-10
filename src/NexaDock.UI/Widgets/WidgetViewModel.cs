@@ -67,6 +67,9 @@ public abstract partial class WidgetViewModel : ObservableObject, IDisposable
     /// <summary>Whether the card contains text input (the card may then take keyboard focus).</summary>
     public virtual bool WantsKeyboard => false;
 
+    /// <summary>Whether opening the card puts the caret in its first text field right away (a deliberate click).</summary>
+    public virtual bool FocusTextOnOpen => false;
+
     /// <summary>Whether the tile reacts to the mouse wheel (<see cref="OnWheel"/>).</summary>
     public virtual bool HandlesWheel => false;
 

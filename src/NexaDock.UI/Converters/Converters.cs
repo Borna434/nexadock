@@ -81,3 +81,14 @@ public sealed class PercentConverter : IValueConverter
     public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) =>
         Binding.DoNothing;
 }
+
+/// <summary>A note colour index to its swatch brush.</summary>
+public sealed class NoteColorBrushConverter : IValueConverter
+{
+    public object Convert(object value, Type targetType, object parameter, CultureInfo culture) =>
+        value is int i && i >= 0 && i < Widgets.NoteTab.Palette.Length
+            ? new System.Windows.Media.SolidColorBrush(Widgets.NoteTab.Palette[i])
+            : System.Windows.Media.Brushes.Transparent;
+
+    public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) => Binding.DoNothing;
+}

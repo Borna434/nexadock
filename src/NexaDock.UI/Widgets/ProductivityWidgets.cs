@@ -1,6 +1,9 @@
 using System.Collections.ObjectModel;
+using System.IO;
 using System.Media;
 using System.Text.Json;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -11,6 +14,8 @@ using NexaDock.Core.Pulse;
 using NexaDock.Core.Widgets;
 using NexaDock.UI.Localization;
 using NexaDock.UI.Services;
+using NexaDock.UI.ViewModels;
+using MediaColor = System.Windows.Media.Color;
 
 namespace NexaDock.UI.Widgets;
 
@@ -460,58 +465,397 @@ public sealed partial class TodosWidget : WidgetViewModel
     public override void ApplySettings(DockSettings settings) => Summarize();
 }
 
-/// <summary>A quick scratch note, saved locally as you type.</summary>
-public sealed partial class NotesWidget : WidgetViewModel
+/// <summary>One picture pasted into a note; the thumbnail is decoded small and only when shown.</summary>
+public sealed class NoteImageRow
 {
-    private const string StoreKey = "notes";
-    private readonly IKeyValueStore _store;
-    private readonly DispatcherTimer _save;
+    private ImageSource? _thumbnail;
+    private bool _loaded;
 
-    public NotesWidget(WidgetPlacement placement, IKeyValueStore store)
-        : base(placement)
+    public NoteImageRow(string fileName, string path)
     {
-        _store = store;
-        _text = _store.Get(StoreKey) ?? string.Empty;
-        _save = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(600) };
-        _save.Tick += (_, _) =>
-        {
-            _save.Stop();
-            _store.Set(StoreKey, Text);
-        };
-        UpdatePreview();
+        FileName = fileName;
+        Path = path;
     }
 
-    public override bool HasCard => true;
+    public string FileName { get; }
 
-    public override bool WantsKeyboard => true;
+    public string Path { get; }
+
+    public ImageSource? Thumbnail
+    {
+        get
+        {
+            if (!_loaded)
+            {
+                _loaded = true;
+                try
+                {
+                    var image = new BitmapImage();
+                    image.BeginInit();
+                    image.CacheOption = BitmapCacheOption.OnLoad;
+                    image.CreateOptions = BitmapCreateOptions.IgnoreImageCache;
+                    image.DecodePixelHeight = 144;
+                    image.UriSource = new Uri(Path);
+                    image.EndInit();
+                    image.Freeze();
+                    _thumbnail = image;
+                }
+                catch (Exception ex) when (ex is IOException or NotSupportedException or UnauthorizedAccessException or ArgumentException)
+                {
+                    _thumbnail = null;
+                }
+            }
+
+            return _thumbnail;
+        }
+    }
+}
+
+/// <summary>One sticky note in the Notes card: a coloured tab with text and pictures.</summary>
+public sealed partial class NoteTab : ObservableObject
+{
+    public static readonly MediaColor[] Palette =
+    [
+        MediaColor.FromRgb(0xFF, 0xD1, 0x66), // yellow
+        MediaColor.FromRgb(0xFF, 0x8F, 0xAB), // pink
+        MediaColor.FromRgb(0x6E, 0xC1, 0xFF), // blue
+        MediaColor.FromRgb(0x7B, 0xE0, 0xA0), // green
+        MediaColor.FromRgb(0xB6, 0x9C, 0xFF), // violet
+        MediaColor.FromRgb(0xFF, 0xA5, 0x52), // orange
+    ];
+
+    private static readonly System.Windows.Media.Brush[] Solid = Palette.Select(c => Frozen(new SolidColorBrush(c))).ToArray();
+    private static readonly System.Windows.Media.Brush[] Soft = Palette.Select(c => Frozen(new SolidColorBrush(MediaColor.FromArgb(0x38, c.R, c.G, c.B)))).ToArray();
+
+    private readonly Action _changed;
+
+    public NoteTab(StickyNote note, string folder, Action changed)
+    {
+        Id = note.Id;
+        _color = Math.Clamp(note.Color, 0, Palette.Length - 1);
+        _text = note.Text;
+        _changed = changed;
+        foreach (var name in note.Images)
+        {
+            var path = System.IO.Path.Combine(folder, name);
+            if (File.Exists(path))
+            {
+                Images.Add(new NoteImageRow(name, path));
+            }
+        }
+
+        Images.CollectionChanged += (_, _) =>
+        {
+            OnPropertyChanged(nameof(HasImages));
+            OnPropertyChanged(nameof(Title));
+        };
+    }
+
+    public string Id { get; }
+
+    public ObservableCollection<NoteImageRow> Images { get; } = [];
+
+    public bool HasImages => Images.Count > 0;
 
     [ObservableProperty] private string _text;
-    [ObservableProperty] private string _preview = string.Empty;
+    [ObservableProperty] private int _color;
+    [ObservableProperty] private bool _isActive;
+
+    public Brush Brush => Solid[Color];
+
+    public Brush SoftBrush => Soft[Color];
+
+    /// <summary>The tab label: first line, or a picture mark, or "Empty note".</summary>
+    public string Title => ToNote().Title ?? (HasImages ? Loc.T("notes.picture") : Loc.T("notes.empty"));
 
     partial void OnTextChanged(string value)
     {
+        OnPropertyChanged(nameof(Title));
+        _changed();
+    }
+
+    partial void OnColorChanged(int value)
+    {
+        OnPropertyChanged(nameof(Brush));
+        OnPropertyChanged(nameof(SoftBrush));
+        _changed();
+    }
+
+    /// <summary>Re-reads the label after a language change.</summary>
+    public void RefreshTitle() => OnPropertyChanged(nameof(Title));
+
+    public StickyNote ToNote() => new(Id, Color, Text, Images.Select(i => i.FileName).ToList());
+
+    private static System.Windows.Media.Brush Frozen(SolidColorBrush b)
+    {
+        b.Freeze();
+        return b;
+    }
+}
+
+/// <summary>
+/// The sticky notes, shared by every bar (one per monitor shows the same notes): several coloured
+/// notes with pasted screenshots, saved locally as you type.
+/// </summary>
+public sealed partial class NoteBookModel : ObservableObject
+{
+    private const string LegacyKey = "notes";
+    private const string StoreKey = "notes.book";
+    private const long MaxImageBytes = 25 * 1024 * 1024;
+    private readonly IKeyValueStore _store;
+    private readonly string _folder;
+    private readonly DispatcherTimer _save;
+    private readonly DispatcherTimer _disarm;
+
+    public NoteBookModel(IKeyValueStore store, AppDataLocation data)
+    {
+        _store = store;
+        _folder = System.IO.Path.Combine(data.Directory, "notes");
+        _save = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(600) };
+        _save.Tick += (_, _) => SaveNow();
+        _disarm = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
+        _disarm.Tick += (_, _) =>
+        {
+            _disarm.Stop();
+            IsDeleteArmed = false;
+        };
+
+        var state = NoteBook.Load(_store.Get(StoreKey), _store.Get(LegacyKey));
+        foreach (var note in state.Notes)
+        {
+            Notes.Add(new NoteTab(note, _folder, Changed));
+        }
+
+        Select(Notes.First(n => n.Id == state.ActiveId));
+        Notes.CollectionChanged += (_, _) => OnPropertyChanged(nameof(CountText));
+    }
+
+    public ObservableCollection<NoteTab> Notes { get; } = [];
+
+    public IReadOnlyList<int> Colors { get; } = Enumerable.Range(0, NoteTab.Palette.Length).ToList();
+
+    [ObservableProperty] private NoteTab _active = null!;
+    [ObservableProperty] private string _preview = string.Empty;
+    [ObservableProperty] private bool _isDeleteArmed;
+
+    /// <summary>"+2" on the tile when there are more notes than the one shown.</summary>
+    public string CountText => Notes.Count > 1 ? $"+{Notes.Count - 1}" : string.Empty;
+
+    public bool CanAdd => Notes.Count < NoteBook.MaxNotes;
+
+    [RelayCommand]
+    private void Select(NoteTab? note)
+    {
+        if (note is null)
+        {
+            return;
+        }
+
+        foreach (var n in Notes)
+        {
+            n.IsActive = ReferenceEquals(n, note);
+        }
+
+        Active = note;
+        IsDeleteArmed = false;
+        Changed();
+    }
+
+    [RelayCommand]
+    private void Add()
+    {
+        if (!CanAdd)
+        {
+            return;
+        }
+
+        var note = new NoteTab(StickyNote.Create(NoteBook.NextColor(Notes.Select(n => n.ToNote()))), _folder, Changed);
+        Notes.Add(note);
+        Select(note);
+        OnPropertyChanged(nameof(CanAdd));
+    }
+
+    /// <summary>First click arms, the second (within 3 s) deletes; an empty note goes at once.</summary>
+    [RelayCommand]
+    private void Delete()
+    {
+        var note = Active;
+        var blank = string.IsNullOrWhiteSpace(note.Text) && !note.HasImages;
+        if (!blank && !IsDeleteArmed)
+        {
+            IsDeleteArmed = true;
+            _disarm.Stop();
+            _disarm.Start();
+            return;
+        }
+
+        _disarm.Stop();
+        IsDeleteArmed = false;
+        foreach (var image in note.Images.ToList())
+        {
+            TryDelete(image.Path);
+        }
+
+        var index = Notes.IndexOf(note);
+        Notes.Remove(note);
+        if (Notes.Count == 0)
+        {
+            Notes.Add(new NoteTab(StickyNote.Create(), _folder, Changed));
+        }
+
+        Select(Notes[Math.Clamp(index - 1, 0, Notes.Count - 1)]);
+        OnPropertyChanged(nameof(CanAdd));
+    }
+
+    [RelayCommand]
+    private void SetColor(int color) => Active.Color = color;
+
+    /// <summary>Saves a pasted picture (PNG bytes) into the open note.</summary>
+    [RelayCommand]
+    private void PasteImage(byte[]? png)
+    {
+        if (png is null || png.Length == 0 || png.Length > MaxImageBytes)
+        {
+            return;
+        }
+
+        try
+        {
+            Directory.CreateDirectory(_folder);
+            var name = $"{Guid.NewGuid():N}.png";
+            var path = System.IO.Path.Combine(_folder, name);
+            File.WriteAllBytes(path, png);
+            Active.Images.Add(new NoteImageRow(name, path));
+            Changed();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Disk full or the folder is locked: the paste is skipped.
+        }
+    }
+
+    [RelayCommand]
+    private void RemoveImage(NoteImageRow? image)
+    {
+        if (image is null || !Active.Images.Remove(image))
+        {
+            return;
+        }
+
+        TryDelete(image.Path);
+        Changed();
+    }
+
+    [RelayCommand]
+    private static void OpenImage(NoteImageRow? image)
+    {
+        if (image is null || !File.Exists(image.Path))
+        {
+            return;
+        }
+
+        try
+        {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(image.Path) { UseShellExecute = true });
+        }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
+        {
+            // No app is registered for PNG files.
+        }
+    }
+
+    private void Changed()
+    {
+        if (Active is null)
+        {
+            return;
+        }
+
         UpdatePreview();
         _save.Stop();
         _save.Start();
     }
 
-    private void UpdatePreview()
-    {
-        var first = Text.Split('\n').Select(l => l.Trim()).FirstOrDefault(l => l.Length > 0);
-        Preview = first ?? Loc.T("notes.empty");
-    }
+    private void UpdatePreview() => Preview = Active?.Title ?? Loc.T("notes.empty");
 
-    public override void ApplySettings(DockSettings settings) => UpdatePreview();
-
-    public override void OnCardClosed()
+    private void SaveNow()
     {
         _save.Stop();
-        _store.Set(StoreKey, Text);
+        if (Active is null)
+        {
+            return;
+        }
+
+        _store.Set(StoreKey, NoteBook.Save(new NoteBookState(Notes.Select(n => n.ToNote()).ToList(), Active.Id)));
+        _store.Set(LegacyKey, Notes[0].Text); // older versions (and a downgrade) still see the first note
     }
+
+    private static void TryDelete(string path)
+    {
+        try
+        {
+            File.Delete(path);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Still open in a viewer: it stays behind, harmless.
+        }
+    }
+
+    /// <summary>Re-reads labels after a language change.</summary>
+    public void Refresh()
+    {
+        foreach (var n in Notes)
+        {
+            n.RefreshTitle();
+        }
+
+        UpdatePreview();
+    }
+
+    public void Flush()
+    {
+        IsDeleteArmed = false;
+        SaveNow();
+    }
+}
+
+/// <summary>The Notes tile and card; every bar shows the one shared <see cref="NoteBookModel"/>.</summary>
+public sealed class NotesWidget : WidgetViewModel
+{
+    public NotesWidget(WidgetPlacement placement, NoteBookModel book)
+        : base(placement)
+    {
+        Book = book;
+        Book.PropertyChanged += OnBookChanged;
+    }
+
+    public NoteBookModel Book { get; }
+
+    public override bool HasCard => true;
+
+    public override bool WantsKeyboard => true;
+
+    public override bool FocusTextOnOpen => true;
+
+    public override string? AccessibleStatus => Book.Preview;
+
+    private void OnBookChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(NoteBookModel.Preview))
+        {
+            OnPropertyChanged(nameof(AccessibleStatus));
+        }
+    }
+
+    public override void ApplySettings(DockSettings settings) => Book.Refresh();
+
+    public override void OnCardClosed() => Book.Flush();
 
     public override void Dispose()
     {
-        OnCardClosed();
+        Book.PropertyChanged -= OnBookChanged;
+        Book.Flush();
         base.Dispose();
     }
 }

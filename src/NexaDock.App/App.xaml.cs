@@ -133,6 +133,7 @@ public partial class App : Application
         services.AddSingleton<NexaDock.Core.Updates.IUpdateSource, NexaDock.Infrastructure.Updates.GitHubUpdateSource>();
         services.AddSingleton<UpdateService>();
         services.AddSingleton<TrayIconHost>();
+        services.AddSingleton<NexaDock.UI.Widgets.NoteBookModel>();
         services.AddSingleton<NexaDock.Core.Usage.IClaudeUsageSource, NexaDock.Infrastructure.Usage.ClaudeLogReader>();
         services.AddSingleton<NexaDock.Core.Usage.IClaudeLimitsSource, NexaDock.Infrastructure.Usage.ClaudeLimitsClient>();
         services.AddSingleton<ProfileCoordinator>();

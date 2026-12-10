@@ -61,7 +61,7 @@ and can be uninstalled from there like any other app.
   | **Timer** | Countdown | Presets (1–60 min), +1/+5 min, start/pause, reset |
   | **Stopwatch** | Elapsed time | Hundredths of a second, laps |
   | **To-dos** | Next open task, progress ring | Add (type + Enter), tick off, delete, clear completed |
-  | **Notes** | First line of your note | Multi-line note, saved as you type |
+  | **Notes** | First line of the open note (+N for more) | Up to 12 coloured sticky notes as tabs; Ctrl+V pastes a screenshot, image files can be dropped in |
   | **Volume** | Level; scroll the mouse wheel to change it | Slider, mute, microphone mute, device name |
   | **Microphone** | Mic state; click to mute or unmute | — |
   | **Network Speed** | Download and upload rates | 60-second live chart |
@@ -293,7 +293,8 @@ No client secret is needed; NexaDock uses PKCE.
 - **Updates:** NexaDock asks GitHub's public API for the latest release. Nothing about you is sent.
 - **Everything else is read locally:** the window list, media sessions, CPU, memory, battery,
   audio devices, network counters, drives and brightness.
-- **To-dos and notes** are stored only in the local database.
+- **To-dos and notes** are stored only in the local database; pictures pasted into notes are
+  PNG files in `%LOCALAPPDATA%\NexaDock\notes\` (not part of settings backups).
 - No telemetry and no account. Settings live in
   `%LOCALAPPDATA%\NexaDock\nexadock.db` (SQLite) and logs in `%LOCALAPPDATA%\NexaDock\logs\`.
 
