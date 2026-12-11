@@ -195,6 +195,33 @@ public sealed partial class ClipboardService : ObservableObject
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
+    /// <summary>
+    /// Copies every text entry in the list (as filtered by the search) as one text: oldest at the
+    /// top, newest at the bottom, an empty line between them. It is not added to the history.
+    /// </summary>
+    [RelayCommand]
+    private void CopyAll()
+    {
+        var joined = ClipboardHistory.JoinText(_history.View(Query));
+        if (joined is null)
+        {
+            return;
+        }
+
+        try
+        {
+            _monitor.SetText(joined);
+            CopiedAll?.Invoke(this, EventArgs.Empty);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Copying the whole clipboard history failed.");
+        }
+    }
+
+    /// <summary>Raised after "Copy all" put the joined text on the clipboard.</summary>
+    public event EventHandler? CopiedAll;
+
     [RelayCommand]
     private void ClearAll()
     {

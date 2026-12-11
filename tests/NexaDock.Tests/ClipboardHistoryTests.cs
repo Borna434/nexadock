@@ -76,4 +76,18 @@ public class ClipboardHistoryTests
         Assert.Single(h.View("ŽÉXAMPLE".Replace("Ž", string.Empty)));
         Assert.Empty(h.View("nothing"));
     }
+
+    [Fact]
+    public void Join_text_puts_oldest_first_with_an_empty_line_between_and_skips_images()
+    {
+        var h = new ClipboardHistory();
+        h.Add(Text("first\r\n", 0));
+        h.Add(ClipEntry.FromImage([1, 2, 3], 10, 10, T0.AddMinutes(1)));
+        h.Add(Text("second\nline two", 2));
+        h.Add(Text("third", 3));
+        h.TogglePin(h.Items.Single(i => i.Text == "third").Id); // pinned does not change the order
+
+        Assert.Equal("first\r\n\r\nsecond\r\nline two\r\n\r\nthird", ClipboardHistory.JoinText(h.View(null)));
+        Assert.Null(ClipboardHistory.JoinText([]));
+    }
 }

@@ -106,6 +106,19 @@ public sealed class ClipboardHistory
         return list.Where(i => i.Kind == ClipKind.Text && FuzzyMatcher.Normalize(i.Text!).Contains(needle, StringComparison.Ordinal)).ToList();
     }
 
+    /// <summary>
+    /// All text entries joined into one, oldest at the top and newest at the bottom, with an
+    /// empty line between them. Images are skipped. Returns null when there is no text.
+    /// </summary>
+    public static string? JoinText(IEnumerable<ClipEntry> entries)
+    {
+        var parts = entries.Where(i => i.Kind == ClipKind.Text && !string.IsNullOrWhiteSpace(i.Text))
+            .OrderBy(i => i.Copied)
+            .Select(i => i.Text!.Replace("\r\n", "\n", StringComparison.Ordinal).Trim('\n', '\r').TrimEnd().Replace("\n", "\r\n", StringComparison.Ordinal))
+            .ToList();
+        return parts.Count == 0 ? null : string.Join("\r\n\r\n", parts);
+    }
+
     private void Trim()
     {
         var images = 0;

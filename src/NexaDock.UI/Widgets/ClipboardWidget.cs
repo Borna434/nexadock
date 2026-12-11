@@ -11,6 +11,7 @@ public sealed class ClipboardWidget : WidgetViewModel
     {
         Clipboard = clipboard;
         Clipboard.PastedFromCard += OnPasted;
+        Clipboard.CopiedAll += OnPasted;
     }
 
     private void OnPasted(object? sender, EventArgs e)
@@ -24,6 +25,7 @@ public sealed class ClipboardWidget : WidgetViewModel
     public override void Dispose()
     {
         Clipboard.PastedFromCard -= OnPasted;
+        Clipboard.CopiedAll -= OnPasted;
         base.Dispose();
     }
 

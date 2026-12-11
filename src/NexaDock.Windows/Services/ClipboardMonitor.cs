@@ -22,7 +22,9 @@ public sealed class ClipboardMonitor : IClipboardMonitor, IDisposable
 
     private readonly ILogger<ClipboardMonitor> _logger;
     private HwndSource? _window;
-    private bool _ignoreNext;
+    // Clipboard sequence number after our own copy: WPF sets and then flushes the clipboard, which
+    // sends two updates, so every update up to this number is ours and is not recorded.
+    private uint _ownSequence;
 
     public ClipboardMonitor(ILogger<ClipboardMonitor> logger) => _logger = logger;
 
@@ -57,16 +59,16 @@ public sealed class ClipboardMonitor : IClipboardMonitor, IDisposable
 
     public void SetText(string text)
     {
-        _ignoreNext = true;
         Retry(() => Clipboard.SetText(text));
+        _ownSequence = GetClipboardSequenceNumber();
     }
 
     public void SetImage(byte[] png)
     {
-        _ignoreNext = true;
         using var stream = new MemoryStream(png);
         var decoder = BitmapDecoder.Create(stream, BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
         Retry(() => Clipboard.SetImage(decoder.Frames[0]));
+        _ownSequence = GetClipboardSequenceNumber();
     }
 
     private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
@@ -74,9 +76,9 @@ public sealed class ClipboardMonitor : IClipboardMonitor, IDisposable
         if (msg == WM_CLIPBOARDUPDATE)
         {
             handled = true;
-            if (_ignoreNext)
+            if (_ownSequence != 0 && GetClipboardSequenceNumber() <= _ownSequence)
             {
-                _ignoreNext = false; // our own paste
+                // Our own copy (a paste from the history or "Copy all").
             }
             else
             {
@@ -168,6 +170,9 @@ public sealed class ClipboardMonitor : IClipboardMonitor, IDisposable
 
     [DllImport("user32.dll", SetLastError = true)]
     private static extern bool AddClipboardFormatListener(IntPtr hwnd);
+
+    [DllImport("user32.dll")]
+    private static extern uint GetClipboardSequenceNumber();
 
     [DllImport("user32.dll")]
     private static extern bool RemoveClipboardFormatListener(IntPtr hwnd);

@@ -1721,7 +1721,11 @@
         <StackPanel Width="340" DataContext="{Binding Clipboard}">
             <Grid>
                 <TextBlock Text="{l:Loc widget.clipboard.name}" Style="{StaticResource Card.Title}" />
-                <Button Style="{StaticResource Card.Button}" Content="{l:Loc clipboard.clear}" HorizontalAlignment="Right" Command="{Binding ClearAllCommand}" />
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                    <Button Style="{StaticResource Card.Button}" Content="{l:Loc clipboard.copyAll}" Command="{Binding CopyAllCommand}"
+                            ToolTip="{l:Loc clipboard.copyAllTip}" Margin="0,0,6,0" />
+                    <Button Style="{StaticResource Card.Button}" Content="{l:Loc clipboard.clear}" Command="{Binding ClearAllCommand}" />
+                </StackPanel>
             </Grid>
             <TextBlock Text="{l:Loc clipboard.off}" Style="{StaticResource Card.Label}" TextWrapping="Wrap" TextTrimming="None" Margin="0,8,0,0"
                        Visibility="{Binding IsEnabled, Converter={StaticResource InverseBoolToVisibility}}" />
