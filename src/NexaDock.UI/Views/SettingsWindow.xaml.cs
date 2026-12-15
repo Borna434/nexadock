@@ -43,6 +43,47 @@ public partial class SettingsWindow : Window
         };
         viewModel.Confirm = text => MessageBox.Show(this, text, Title, MessageBoxButton.OKCancel, MessageBoxImage.Question) == MessageBoxResult.OK;
         Closed += (_, _) => _viewModel.Dispose();
+        Tabs.SelectionChanged += (_, e) =>
+        {
+            if (e.Source == Tabs && Tabs.SelectedItem is System.Windows.Controls.TabItem { Tag: "pinned" })
+            {
+                _ = _viewModel.LoadInstalledAppsAsync();
+                Dispatcher.BeginInvoke(() => AppSearchBox.Focus(), System.Windows.Threading.DispatcherPriority.Input);
+            }
+        };
+    }
+
+    /// <summary>Enter pins the highlighted app, Up/Down move through the results.</summary>
+    private void OnAppSearchKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+    {
+        var list = _viewModel.InstalledApps;
+        var index = _viewModel.SelectedInstalledApp is { } sel ? list.IndexOf(sel) : -1;
+        switch (e.Key)
+        {
+            case System.Windows.Input.Key.Enter:
+                _viewModel.PinInstalledAppCommand.Execute(null);
+                e.Handled = true;
+                break;
+            case System.Windows.Input.Key.Down when list.Count > 0:
+                _viewModel.SelectedInstalledApp = list[Math.Min(index + 1, list.Count - 1)];
+                InstalledAppList.ScrollIntoView(_viewModel.SelectedInstalledApp);
+                e.Handled = true;
+                break;
+            case System.Windows.Input.Key.Up when list.Count > 0:
+                _viewModel.SelectedInstalledApp = list[Math.Max(index - 1, 0)];
+                InstalledAppList.ScrollIntoView(_viewModel.SelectedInstalledApp);
+                e.Handled = true;
+                break;
+        }
+    }
+
+    private void OnInstalledAppDoubleClick(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        if ((e.OriginalSource as DependencyObject) is { } source
+            && System.Windows.Controls.ItemsControl.ContainerFromElement(InstalledAppList, source) is System.Windows.Controls.ListBoxItem { DataContext: InstalledAppOption app })
+        {
+            _viewModel.PinInstalledAppCommand.Execute(app);
+        }
     }
 
     /// <summary>Shows the tab whose Tag matches (e.g. "calendar"); null leaves the current one.</summary>

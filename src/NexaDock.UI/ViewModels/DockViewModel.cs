@@ -196,6 +196,10 @@ public sealed partial class DockViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private void OpenSettings() => _shell.ShowSettings();
 
+    /// <summary>Opens Settings › Pinned apps with the installed-app search focused.</summary>
+    [RelayCommand]
+    private void PinApp() => _shell.ShowSettings("pinned");
+
     [RelayCommand]
     private void OpenLauncher() => _shell.ToggleLauncher();
 

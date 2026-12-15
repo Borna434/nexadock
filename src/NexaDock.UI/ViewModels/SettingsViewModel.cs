@@ -77,6 +77,9 @@ public sealed partial class DisplayStyleOption : ObservableObject
     public DockSizePreset? Size => SizeChoice switch { 1 => DockSizePreset.Small, 2 => DockSizePreset.Medium, 3 => DockSizePreset.Large, _ => null };
 }
 
+/// <summary>An installed app offered in the "Pin an installed app" search.</summary>
+public sealed record InstalledAppOption(string Name, string Target, ImageSource? Icon, bool IsPinned);
+
 public sealed partial class ShortcutEditorItem(DockShortcut shortcut, ImageSource? icon) : ObservableObject
 {
     public DockShortcut Shortcut { get; } = shortcut;
@@ -98,6 +101,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
     private readonly IBackdropService _backdrop;
     private readonly IStartupRegistration _startup;
     private readonly IAppShell _shell;
+    private readonly NexaDock.Core.Launcher.IAppIndex _appIndex;
     private readonly string _dataDirectory;
     private bool _syncing;
 
@@ -113,8 +117,10 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         NexaDock.UI.Services.CalendarFeed calendar,
         IKeyValueStore store,
         NexaDock.UI.Services.UpdateService updates,
-        IDiagnostics diagnostics)
+        IDiagnostics diagnostics,
+        NexaDock.Core.Launcher.IAppIndex appIndex)
     {
+        _appIndex = appIndex;
         _diagnostics = diagnostics;
         Updates = updates;
         updates.CheckIfStale();
@@ -544,6 +550,89 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         SelectedShortcut = Shortcuts.LastOrDefault();
     }
 
+    // ---- Pin an installed app (search) -------------------------------------------------------------
+    private const int MaxAppResults = 30;
+    private IReadOnlyList<NexaDock.Core.Launcher.AppEntry>? _installedApps;
+
+    /// <summary>Apps from Start that match <see cref="AppSearchText"/>; empty text lists them all (A–Z).</summary>
+    public ObservableCollection<InstalledAppOption> InstalledApps { get; } = [];
+
+    [ObservableProperty] private string _appSearchText = string.Empty;
+    [ObservableProperty] private InstalledAppOption? _selectedInstalledApp;
+
+    partial void OnAppSearchTextChanged(string value) => FilterInstalledApps();
+
+    partial void OnSelectedInstalledAppChanged(InstalledAppOption? value) => PinInstalledAppCommand.NotifyCanExecuteChanged();
+
+    /// <summary>Loads the Start list once, when the Pinned apps page is first shown.</summary>
+    public async Task LoadInstalledAppsAsync()
+    {
+        if (_installedApps is not null)
+        {
+            return;
+        }
+
+        try
+        {
+            _installedApps = await _appIndex.GetAppsAsync(CancellationToken.None);
+        }
+        catch (Exception)
+        {
+            _installedApps = [];
+        }
+
+        FilterInstalledApps();
+    }
+
+    private void FilterInstalledApps()
+    {
+        InstalledApps.Clear();
+        if (_installedApps is null)
+        {
+            return;
+        }
+
+        var text = AppSearchText.Trim();
+        var pinned = _settings.Current.Shortcuts;
+        var matches = _installedApps
+            .Where(a => text.Length == 0 || a.Name.Contains(text, StringComparison.CurrentCultureIgnoreCase))
+            .OrderBy(a => text.Length > 0 && a.Name.StartsWith(text, StringComparison.CurrentCultureIgnoreCase) ? 0 : 1)
+            .ThenBy(a => a.Name, StringComparer.CurrentCultureIgnoreCase)
+            .Take(MaxAppResults);
+        foreach (var app in matches)
+        {
+            var isPinned = pinned.Any(s => string.Equals(s.Target, app.Target, StringComparison.OrdinalIgnoreCase));
+            InstalledApps.Add(new InstalledAppOption(app.Name, app.Target, _icons.GetIcon(app.Target, 32).ToBitmapSource(), isPinned));
+        }
+
+        SelectedInstalledApp = InstalledApps.FirstOrDefault(a => !a.IsPinned);
+    }
+
+    private bool CanPinInstalledApp => SelectedInstalledApp is { IsPinned: false };
+
+    [RelayCommand(CanExecute = nameof(CanPinInstalledApp))]
+    private void PinInstalledApp(InstalledAppOption? app = null)
+    {
+        app ??= SelectedInstalledApp;
+        if (app is null || app.IsPinned)
+        {
+            return;
+        }
+
+        var current = _settings.Current.Shortcuts.ToList();
+        if (current.Count >= SettingsLimits.MaxShortcuts)
+        {
+            StatusText = Loc.F("pinned.addedLimit", 0, SettingsLimits.MaxShortcuts);
+            return;
+        }
+
+        current.Add(DockShortcut.Create(app.Name, app.Target));
+        Apply(s => s with { Shortcuts = current, ShortcutsInitialized = true });
+        StatusText = Loc.F("pinned.pinnedApp", app.Name);
+        SelectedShortcut = Shortcuts.LastOrDefault();
+        FilterInstalledApps();
+    }
+
     private bool HasSelection => SelectedShortcut is not null;
 
     [RelayCommand(CanExecute = nameof(HasSelection))]
@@ -726,6 +815,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
                 }
 
                 SelectedShortcut = Shortcuts.FirstOrDefault(x => x.Shortcut.Id == selectedId);
+                FilterInstalledApps(); // refresh the "already pinned" marks
             }
         }
         finally

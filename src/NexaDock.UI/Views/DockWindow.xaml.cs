@@ -898,6 +898,7 @@ public partial class DockWindow : Window
             menu.Items.Add(profiles);
         }
 
+        menu.Items.Add(Item(Loc.T("menu.pinApp"), () => _viewModel.PinAppCommand.Execute(null)));
         menu.Items.Add(Item(Loc.T("menu.search"), () => _viewModel.OpenLauncherCommand.Execute(null)));
         menu.Items.Add(Item(Loc.T("menu.settings"), () => _viewModel.OpenSettingsCommand.Execute(null)));
         menu.Items.Add(Item(Loc.T("menu.taskManager"), OpenTaskManager));
