@@ -827,13 +827,17 @@ public partial class DockWindow : Window
     {
         base.OnPreviewDrop(e);
         var source = e.OriginalSource as DependencyObject;
-        if (ShellDrop.Read(e.Data) is { Count: > 0 } drops && DropTarget(source) is { } apps)
+        if (!ShellDrop.HasContent(e.Data) || DropTarget(source) is not { } apps)
         {
-            var before = FindAppItem(source)?.DataContext as AppItemViewModel;
-            apps.PinTargets(drops, before);
-            e.Effects = DragDropEffects.Link;
-            e.Handled = true;
+            return;
         }
+
+        var drops = ShellDrop.Read(e.Data, out var raw);
+        var before = FindAppItem(source)?.DataContext as AppItemViewModel;
+        var pinned = drops.Count == 0 ? 0 : apps.PinTargets(drops, before);
+        _logger.LogInformation("Drop on the bar: {Pinned} pinned of {Count} ({Raw}).", pinned, drops.Count, raw);
+        e.Effects = DragDropEffects.Link;
+        e.Handled = true;
     }
 
     // ---- Context menus -------------------------------------------------------------------------
@@ -902,24 +906,118 @@ public partial class DockWindow : Window
         menu.Items.Add(new Separator());
         menu.Items.Add(Item(Loc.T("menu.exit"), () => _viewModel.ExitCommand.Execute(null)));
 
+        // Open once the right-click has been fully processed, not inside the button-up handler.
+        Dispatcher.BeginInvoke(() => OpenMenu(menu, reopened: false), DispatcherPriority.Input);
+    }
+
+    /// <summary>
+    /// The bar never takes focus (WS_EX_NOACTIVATE), so the menu would not see clicks outside the
+    /// bar and stay open. Its popup is brought to the foreground: then a click anywhere else takes
+    /// focus away and closes it. Windows sometimes takes that focus straight back, which closed the
+    /// menu a moment after it appeared: a menu that closes within half a second with no click, key
+    /// or choice is opened again, once.
+    /// </summary>
+    private void OpenMenu(ContextMenu menu, bool reopened)
+    {
         menu.PlacementTarget = this;
         menu.Placement = PlacementMode.MousePoint;
-
-        // The bar never takes focus (WS_EX_NOACTIVATE), so the menu would not see clicks
-        // outside the bar and stay open. Bring the menu's own popup to the foreground: then
-        // a click anywhere else takes focus away and the menu closes.
-        menu.Opened += (_, _) =>
+        var openedAt = DateTime.UtcNow;
+        var chosen = false;
+        foreach (var mi in menu.Items.OfType<MenuItem>())
         {
+            mi.PreviewMouseLeftButtonDown += (_, _) => chosen = true;
+            mi.Click += (_, _) => chosen = true;
+        }
+
+        void OnOpened(object? sender, RoutedEventArgs e)
+        {
+            openedAt = DateTime.UtcNow;
             if (PresentationSource.FromVisual(menu) is HwndSource popup)
             {
-                SetForegroundWindow(popup.Handle);
+                ForceForeground(popup.Handle);
             }
-        };
+        }
+
+        void OnClosed(object? sender, RoutedEventArgs e)
+        {
+            menu.Opened -= OnOpened;
+            menu.Closed -= OnClosed;
+            var quick = DateTime.UtcNow - openedAt < TimeSpan.FromMilliseconds(500);
+            if (!reopened && quick && !chosen && !UserPressedSomething())
+            {
+                _logger.LogInformation("Context menu closed by itself right after opening; showing it again.");
+                Dispatcher.BeginInvoke(() => OpenMenu(menu, reopened: true), DispatcherPriority.Input);
+            }
+        }
+
+        menu.Opened += OnOpened;
+        menu.Closed += OnClosed;
         menu.IsOpen = true;
+    }
+
+    /// <summary>Any mouse button or Esc held right now (the user closing the menu on purpose).</summary>
+    private static bool UserPressedSomething()
+    {
+        foreach (var vk in new[] { 0x01, 0x02, 0x04, 0x1B }) // left, right, middle button, Esc
+        {
+            if ((GetAsyncKeyState(vk) & 0x8001) != 0)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// SetForegroundWindow is refused at times (foreground lock). Joining the input of the thread
+    /// that has the foreground for the call lets it through.
+    /// </summary>
+    private static void ForceForeground(IntPtr hwnd)
+    {
+        if (SetForegroundWindow(hwnd) && GetForegroundWindow() == hwnd)
+        {
+            return;
+        }
+
+        var foreground = GetForegroundWindow();
+        var theirs = GetWindowThreadProcessId(foreground, out _);
+        var ours = GetCurrentThreadId();
+        var attached = theirs != 0 && theirs != ours && AttachThreadInput(ours, theirs, true);
+        try
+        {
+            BringWindowToTop(hwnd);
+            SetForegroundWindow(hwnd);
+        }
+        finally
+        {
+            if (attached)
+            {
+                AttachThreadInput(ours, theirs, false);
+            }
+        }
     }
 
     [System.Runtime.InteropServices.DllImport("user32.dll")]
     private static extern bool SetForegroundWindow(IntPtr hwnd);
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern IntPtr GetForegroundWindow();
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern bool BringWindowToTop(IntPtr hwnd);
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint processId);
+
+    [System.Runtime.InteropServices.DllImport("kernel32.dll")]
+    private static extern uint GetCurrentThreadId();
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern bool AttachThreadInput(uint idAttach, uint idAttachTo, bool attach);
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern short GetAsyncKeyState(int vKey);
 
     /// <summary>Opens Windows Task Manager, as the taskbar's own menu does.</summary>
     private static void OpenTaskManager()

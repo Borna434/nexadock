@@ -19,25 +19,44 @@ public static class ShellDrop
     public static bool HasContent(IDataObject data) =>
         data.GetDataPresent(DataFormats.FileDrop) || data.GetDataPresent(ShellIdListFormat);
 
-    public static IReadOnlyList<DroppedApp> Read(IDataObject data)
+    /// <summary>What was dropped; <paramref name="log"/> describes the raw data for the log.</summary>
+    public static IReadOnlyList<DroppedApp> Read(IDataObject data, out string log)
     {
-        if (data.GetDataPresent(DataFormats.FileDrop) && data.GetData(DataFormats.FileDrop) is string[] { Length: > 0 } files)
+        var notes = new List<string>();
+        var result = new List<DroppedApp>();
+        try
         {
-            return files.Select(f => new DroppedApp(f, null)).ToList();
+            notes.Add("formats: " + string.Join(", ", data.GetFormats(false)));
+        }
+        catch (Exception ex) when (ex is COMException or ExternalException)
+        {
         }
 
         try
         {
-            return data.GetData(ShellIdListFormat) is MemoryStream stream ? ReadIdList(stream.ToArray()) : [];
+            if (data.GetDataPresent(DataFormats.FileDrop) && data.GetData(DataFormats.FileDrop) is string[] { Length: > 0 } files)
+            {
+                notes.Add("files: " + string.Join(" | ", files));
+                result.AddRange(files.Where(f => File.Exists(f) || Directory.Exists(f)).Select(f => new DroppedApp(f, null)));
+            }
+
+            // Start hands over shell items; use them when the files gave nothing usable.
+            if (result.Count == 0 && data.GetDataPresent(ShellIdListFormat) && data.GetData(ShellIdListFormat) is MemoryStream stream)
+            {
+                result.AddRange(ReadIdList(stream.ToArray(), notes));
+            }
         }
-        catch (Exception ex) when (ex is COMException or ExternalException or ArgumentException)
+        catch (Exception ex) when (ex is COMException or ExternalException or ArgumentException or InvalidOperationException)
         {
-            return [];
+            notes.Add("error: " + ex.Message);
         }
+
+        log = string.Join("; ", notes);
+        return result;
     }
 
     /// <summary>CIDA: item count, then offsets of the parent folder and of each child item.</summary>
-    private static List<DroppedApp> ReadIdList(byte[] bytes)
+    private static List<DroppedApp> ReadIdList(byte[] bytes, List<string> notes)
     {
         var result = new List<DroppedApp>();
         if (bytes.Length < 8)
@@ -67,7 +86,11 @@ public static class ShellDrop
 
                 try
                 {
-                    if (ToTarget(Name(full, SigdnDesktopAbsoluteParsing), ParentName(full)) is { } target)
+                    var name = Name(full, SigdnDesktopAbsoluteParsing);
+                    var parentName = ParentName(full);
+                    var target = ToTarget(name, parentName);
+                    notes.Add($"item: {name} (in {parentName}) -> {target ?? "skipped"}");
+                    if (target is not null)
                     {
                         result.Add(new DroppedApp(target, Name(full, SigdnNormalDisplay)));
                     }
@@ -103,9 +126,20 @@ public static class ShellDrop
             return parsingName;
         }
 
-        return parentParsingName?.Contains(AppsFolderClsid, StringComparison.OrdinalIgnoreCase) == true
-            ? @"shell:AppsFolder\" + parsingName
-            : null;
+        if (parentParsingName?.Contains(AppsFolderClsid, StringComparison.OrdinalIgnoreCase) == true)
+        {
+            return @"shell:AppsFolder\" + parsingName;
+        }
+
+        // Some shell views hand over the app ID with another parent: accept it if Start knows it.
+        var candidate = @"shell:AppsFolder\" + parsingName;
+        if (SHParseDisplayName(candidate, IntPtr.Zero, out var pidl, 0, out _) == 0 && pidl != IntPtr.Zero)
+        {
+            ILFree(pidl);
+            return candidate;
+        }
+
+        return null;
     }
 
     private static string? ParentName(IntPtr pidl)
@@ -151,6 +185,9 @@ public static class ShellDrop
 
     [DllImport("shell32.dll")]
     private static extern IntPtr ILClone(IntPtr pidl);
+
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
+    private static extern int SHParseDisplayName(string name, IntPtr bindContext, out IntPtr pidl, uint sfgaoIn, out uint sfgaoOut);
 
     [DllImport("shell32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
