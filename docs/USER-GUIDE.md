@@ -26,7 +26,7 @@ replace the Windows taskbar and whether to start with Windows. You can change al
 | Add or remove widgets | Right-click the bar › **Widgets…** |
 | Reorder widgets | Drag a tile along the bar |
 | Move the bar to the top, bottom or another display | Drag the bar by an empty spot |
-| Pin an app | Right-click an empty part of the bar › **Pin an app…**, type its name (e.g. Discord) and press Enter. Also: right-click a running app › **Pin to bar**, or drag a shortcut onto the bar |
+| Pin an app | Right-click an empty part of the bar › **Pin an app…**, type its name (e.g. Discord) and press Enter. Also: right-click a running app › **Pin to bar**, or drag an app from the Start menu (or a shortcut from the desktop) onto the bar |
 | See a window before switching | Hover a running app |
 | Search apps and files | **Alt+Space** |
 | Clipboard history | **Win+Alt+V** |

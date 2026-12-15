@@ -121,6 +121,10 @@ internal static partial class NativeMethods
     [return: MarshalAs(UnmanagedType.Bool)]
     public static extern bool QueryFullProcessImageName(IntPtr hProcess, int dwFlags, StringBuilder lpExeName, ref int lpdwSize);
 
+    // ---- Properties of a shell item (Start entries, shortcuts) ----------------------------------
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
+    public static extern int SHGetPropertyStoreFromParsingName(string pszPath, IntPtr pbc, int flags, ref Guid iid, [MarshalAs(UnmanagedType.Interface)] out IPropertyStore propertyStore);
+
     // ---- AppUserModelID of a window ----------------------------------------------------------
     [DllImport("shell32.dll")]
     public static extern int SHGetPropertyStoreForWindow(IntPtr hwnd, ref Guid iid, [MarshalAs(UnmanagedType.Interface)] out IPropertyStore propertyStore);
@@ -150,6 +154,7 @@ internal static partial class NativeMethods
         [FieldOffset(0)] public ushort vt;
         [FieldOffset(8)] public IntPtr pointerValue;
         [FieldOffset(8)] public long longValue;
+        [FieldOffset(16)] private long _padding; // PROPVARIANT is 24 bytes on 64-bit Windows
     }
 
     public const ushort VT_LPWSTR = 31;

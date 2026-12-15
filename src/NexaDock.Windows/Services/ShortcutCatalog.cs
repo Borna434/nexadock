@@ -84,12 +84,14 @@ public sealed class ShortcutCatalog : IShortcutCatalog
             var expanded = Environment.ExpandEnvironmentVariables(target);
             if (expanded.StartsWith(AppsFolderPrefix, StringComparison.OrdinalIgnoreCase))
             {
-                return new ShortcutIdentity(null, expanded[AppsFolderPrefix.Length..]);
+                // Desktop apps in Start also have a shortcut behind them: match its exe as well,
+                // since an app's windows do not always carry its Start ID (Discord, for one).
+                return new ShortcutIdentity(ShellItemLink.GetExecutable(expanded), expanded[AppsFolderPrefix.Length..]);
             }
 
             if (string.Equals(Path.GetExtension(expanded), ".lnk", StringComparison.OrdinalIgnoreCase))
             {
-                return new ShortcutIdentity(ShellLinkResolver.GetTarget(expanded), null);
+                return new ShortcutIdentity(ShellItemLink.GetExecutable(expanded) ?? ShellLinkResolver.GetTarget(expanded), null);
             }
 
             return new ShortcutIdentity(Path.IsPathFullyQualified(expanded) ? expanded : null, null);

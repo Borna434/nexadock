@@ -807,13 +807,10 @@ public partial class DockWindow : Window
     private AppsWidget? DropTarget(DependencyObject? source) =>
         FindTile(source)?.DataContext as AppsWidget ?? _viewModel.Widgets.OfType<AppsWidget>().FirstOrDefault();
 
-    private static string[]? DroppedFiles(DragEventArgs e) =>
-        e.Data.GetDataPresent(DataFormats.FileDrop) ? e.Data.GetData(DataFormats.FileDrop) as string[] : null;
-
     protected override void OnPreviewDragOver(DragEventArgs e)
     {
         base.OnPreviewDragOver(e);
-        if (DroppedFiles(e) is { Length: > 0 } && DropTarget(e.OriginalSource as DependencyObject) is not null)
+        if (ShellDrop.HasContent(e.Data) && DropTarget(e.OriginalSource as DependencyObject) is not null)
         {
             e.Effects = DragDropEffects.Link;
             e.Handled = true;
@@ -830,10 +827,10 @@ public partial class DockWindow : Window
     {
         base.OnPreviewDrop(e);
         var source = e.OriginalSource as DependencyObject;
-        if (DroppedFiles(e) is { Length: > 0 } files && DropTarget(source) is { } apps)
+        if (ShellDrop.Read(e.Data) is { Count: > 0 } drops && DropTarget(source) is { } apps)
         {
             var before = FindAppItem(source)?.DataContext as AppItemViewModel;
-            apps.PinFiles(files, before);
+            apps.PinTargets(drops, before);
             e.Effects = DragDropEffects.Link;
             e.Handled = true;
         }

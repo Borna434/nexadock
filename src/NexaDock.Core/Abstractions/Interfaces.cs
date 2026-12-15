@@ -296,7 +296,60 @@ public sealed record ShortcutIdentity(string? ExecutablePath, string? AppUserMod
 {
     public bool Matches(TrackedWindow window) =>
         (AppUserModelId is not null && string.Equals(AppUserModelId, window.AppUserModelId, StringComparison.OrdinalIgnoreCase))
-        || (ExecutablePath is not null && string.Equals(ExecutablePath, window.ExecutablePath, StringComparison.OrdinalIgnoreCase));
+        || (ExecutablePath is not null && window.ExecutablePath is { } exe
+            && (string.Equals(ExecutablePath, exe, StringComparison.OrdinalIgnoreCase) || IsVersionedCopyOf(exe, ExecutablePath)));
+
+    /// <summary>
+    /// Apps installed with Squirrel (Discord, Slack, GitHub Desktop…) start through a launcher,
+    /// <c>…\Discord\Discord.exe</c>, while the window belongs to <c>…\Discord\app-1.0.9273\Discord.exe</c>.
+    /// Both are the same app.
+    /// </summary>
+    public static bool IsVersionedCopyOf(string runningExe, string launcherExe)
+    {
+        var folder = System.IO.Path.GetDirectoryName(runningExe);
+        return folder is not null
+            && System.IO.Path.GetFileName(folder).StartsWith("app-", StringComparison.OrdinalIgnoreCase)
+            && string.Equals(System.IO.Path.GetFileName(runningExe), System.IO.Path.GetFileName(launcherExe), StringComparison.OrdinalIgnoreCase)
+            && string.Equals(System.IO.Path.GetDirectoryName(folder), System.IO.Path.GetDirectoryName(launcherExe), StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
+    /// The launcher a Squirrel app's versioned exe belongs to (<c>…\Discord\Discord.exe</c> for
+    /// <c>…\Discord\app-1.0.9273\Discord.exe</c>), when it exists; else null. Pinning the launcher
+    /// keeps the pin working after the app updates itself into a new app-x.y.z folder.
+    /// </summary>
+    public static string? StableLauncherFor(string runningExe)
+    {
+        var folder = System.IO.Path.GetDirectoryName(runningExe);
+        if (folder is null || !System.IO.Path.GetFileName(folder).StartsWith("app-", StringComparison.OrdinalIgnoreCase)
+            || System.IO.Path.GetDirectoryName(folder) is not { } root)
+        {
+            return null;
+        }
+
+        var launcher = System.IO.Path.Combine(root, System.IO.Path.GetFileName(runningExe));
+        return System.IO.File.Exists(launcher) ? launcher : null;
+    }
+
+    /// <summary>"…\Update.exe --processStart Discord.exe" → "…\Discord.exe"; anything else unchanged.</summary>
+    public static string ResolveSquirrel(string target, string? arguments)
+    {
+        const string flag = "--processStart";
+        if (!string.Equals(System.IO.Path.GetFileName(target), "Update.exe", StringComparison.OrdinalIgnoreCase) || arguments is null)
+        {
+            return target;
+        }
+
+        var at = arguments.IndexOf(flag, StringComparison.OrdinalIgnoreCase);
+        if (at < 0)
+        {
+            return target;
+        }
+
+        var rest = arguments[(at + flag.Length)..].TrimStart();
+        var exe = rest.StartsWith('"') ? rest[1..].Split('"')[0] : rest.Split(' ')[0];
+        return exe.Length == 0 || System.IO.Path.GetDirectoryName(target) is not { } dir ? target : System.IO.Path.Combine(dir, exe);
+    }
 }
 
 /// <summary>Cursor position (physical pixels) and whether a mouse button is held.</summary>

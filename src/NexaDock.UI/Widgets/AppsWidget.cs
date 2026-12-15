@@ -259,7 +259,8 @@ public sealed partial class AppsWidget : WidgetViewModel
             return null;
         }
 
-        return new DockShortcut("transient", item.Name, target);
+        // A versioned Squirrel exe (…\app-1.2.3\Discord.exe) disappears on the next update: use its launcher.
+        return new DockShortcut("transient", item.Name, ShortcutIdentity.StableLauncherFor(target) ?? target);
     }
 
     public void Activate(IntPtr hwnd) => _tracker.Activate(hwnd);
@@ -274,14 +275,25 @@ public sealed partial class AppsWidget : WidgetViewModel
     /// <paramref name="before"/> when it is a pinned app, else after the other pinned apps.
     /// Paths already pinned are skipped. Returns how many were pinned.
     /// </summary>
-    public int PinFiles(IEnumerable<string> paths, AppItemViewModel? before = null)
+    public int PinFiles(IEnumerable<string> paths, AppItemViewModel? before = null) =>
+        PinTargets(paths.Select(p => new DroppedApp(p, null)), before);
+
+    /// <summary>
+    /// Pins dropped files and Start entries ("shell:AppsFolder\…", dragged from Start). Same rules
+    /// as <see cref="PinFiles"/>.
+    /// </summary>
+    public int PinTargets(IEnumerable<DroppedApp> drops, AppItemViewModel? before = null)
     {
         var current = _settings.Current.Shortcuts;
-        var added = paths
-            .Where(p => !string.IsNullOrWhiteSpace(p) && (File.Exists(p) || Directory.Exists(p)))
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .Where(p => !current.Any(s => string.Equals(s.Target, p, StringComparison.OrdinalIgnoreCase)))
-            .Select(_catalog.CreateFromFile)
+        var added = drops
+            .Where(d => !string.IsNullOrWhiteSpace(d.Target)
+                && (d.Target.StartsWith(AppsFolder, StringComparison.OrdinalIgnoreCase) || File.Exists(d.Target) || Directory.Exists(d.Target)))
+            .DistinctBy(d => d.Target, StringComparer.OrdinalIgnoreCase)
+            .Where(d => !current.Any(s => string.Equals(s.Target, d.Target, StringComparison.OrdinalIgnoreCase)))
+            .Select(d => d.Target.StartsWith(AppsFolder, StringComparison.OrdinalIgnoreCase)
+                ? DockShortcut.Create(string.IsNullOrWhiteSpace(d.Name) ? d.Target[AppsFolder.Length..] : d.Name, d.Target)
+                : _catalog.CreateFromFile(d.Target))
+            .Take(Math.Max(0, SettingsLimits.MaxShortcuts - current.Count))
             .ToList();
         if (added.Count == 0)
         {
@@ -403,3 +415,6 @@ public sealed partial class AppItemViewModel : ObservableObject
 
     public override string ToString() => AccessibleName;
 }
+
+/// <summary>Something dropped on the bar: a file path or a "shell:AppsFolder\…" Start entry, with its name if known.</summary>
+public sealed record DroppedApp(string Target, string? Name);

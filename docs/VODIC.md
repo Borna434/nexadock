@@ -25,7 +25,7 @@ programske trake i pokretanje s Windowsima. Sve to možeš kasnije promijeniti.
 | Dodati ili ukloniti widgete | Desni klik na traku › **Widgeti…** |
 | Promijeniti redoslijed | Povuci pločicu duž trake |
 | Premjestiti traku gore, dolje ili na drugi zaslon | Povuci traku za prazno mjesto |
-| Prikvačiti aplikaciju | Desni klik na prazan dio trake › **Prikvači aplikaciju…**, upiši ime (npr. Discord) i Enter. Može i desni klik na pokrenutu aplikaciju › **Prikvači na traku**, ili povuci prečac na traku |
+| Prikvačiti aplikaciju | Desni klik na prazan dio trake › **Prikvači aplikaciju…**, upiši ime (npr. Discord) i Enter. Može i desni klik na pokrenutu aplikaciju › **Prikvači na traku**, ili povuci aplikaciju iz Start izbornika (ili prečac s radne površine) na traku |
 | Vidjeti prozor prije prebacivanja | Zadrži pokazivač iznad pokrenute aplikacije |
 | Pretraživati aplikacije i datoteke | **Alt+Space** |
 | Povijest međuspremnika | **Win+Alt+V** |
