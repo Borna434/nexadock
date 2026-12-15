@@ -906,67 +906,38 @@ public partial class DockWindow : Window
         menu.Items.Add(new Separator());
         menu.Items.Add(Item(Loc.T("menu.exit"), () => _viewModel.ExitCommand.Execute(null)));
 
-        // Open once the right-click has been fully processed, not inside the button-up handler.
-        Dispatcher.BeginInvoke(() => OpenMenu(menu, reopened: false), DispatcherPriority.Input);
+        OpenMenu(menu);
     }
 
     /// <summary>
-    /// The bar never takes focus (WS_EX_NOACTIVATE), so the menu would not see clicks outside the
-    /// bar and stay open. Its popup is brought to the foreground: then a click anywhere else takes
-    /// focus away and closes it. Windows sometimes takes that focus straight back, which closed the
-    /// menu a moment after it appeared: a menu that closes within half a second with no click, key
-    /// or choice is opened again, once.
+    /// The bar never takes focus (WS_EX_NOACTIVATE). A WPF menu closes as soon as it loses mouse
+    /// capture, and Windows drops capture whenever the foreground moves to another thread: giving
+    /// focus to the open menu therefore closed it again a moment later. So the bar takes the
+    /// foreground first (the right-click allows it) and the menu opens afterwards, on a thread that
+    /// already has it. When the menu closes without anything else taking focus, the window that
+    /// had it before gets it back.
     /// </summary>
-    private void OpenMenu(ContextMenu menu, bool reopened)
+    private void OpenMenu(ContextMenu menu)
     {
-        menu.PlacementTarget = this;
-        menu.Placement = PlacementMode.MousePoint;
-        var openedAt = DateTime.UtcNow;
-        var chosen = false;
-        foreach (var mi in menu.Items.OfType<MenuItem>())
-        {
-            mi.PreviewMouseLeftButtonDown += (_, _) => chosen = true;
-            mi.Click += (_, _) => chosen = true;
-        }
-
-        void OnOpened(object? sender, RoutedEventArgs e)
-        {
-            openedAt = DateTime.UtcNow;
-            if (PresentationSource.FromVisual(menu) is HwndSource popup)
-            {
-                ForceForeground(popup.Handle);
-            }
-        }
+        var previous = GetForegroundWindow();
+        ForceForeground(_hwnd);
 
         void OnClosed(object? sender, RoutedEventArgs e)
         {
-            menu.Opened -= OnOpened;
             menu.Closed -= OnClosed;
-            var quick = DateTime.UtcNow - openedAt < TimeSpan.FromMilliseconds(500);
-            if (!reopened && quick && !chosen && !UserPressedSomething())
+            Dispatcher.BeginInvoke(() =>
             {
-                _logger.LogInformation("Context menu closed by itself right after opening; showing it again.");
-                Dispatcher.BeginInvoke(() => OpenMenu(menu, reopened: true), DispatcherPriority.Input);
-            }
+                if (GetForegroundWindow() == _hwnd && previous != IntPtr.Zero && previous != _hwnd && IsWindow(previous))
+                {
+                    SetForegroundWindow(previous);
+                }
+            }, DispatcherPriority.ApplicationIdle);
         }
 
-        menu.Opened += OnOpened;
         menu.Closed += OnClosed;
+        menu.PlacementTarget = this;
+        menu.Placement = PlacementMode.MousePoint;
         menu.IsOpen = true;
-    }
-
-    /// <summary>Any mouse button or Esc held right now (the user closing the menu on purpose).</summary>
-    private static bool UserPressedSomething()
-    {
-        foreach (var vk in new[] { 0x01, 0x02, 0x04, 0x1B }) // left, right, middle button, Esc
-        {
-            if ((GetAsyncKeyState(vk) & 0x8001) != 0)
-            {
-                return true;
-            }
-        }
-
-        return false;
     }
 
     /// <summary>
@@ -1017,7 +988,7 @@ public partial class DockWindow : Window
     private static extern bool AttachThreadInput(uint idAttach, uint idAttachTo, bool attach);
 
     [System.Runtime.InteropServices.DllImport("user32.dll")]
-    private static extern short GetAsyncKeyState(int vKey);
+    private static extern bool IsWindow(IntPtr hwnd);
 
     /// <summary>Opens Windows Task Manager, as the taskbar's own menu does.</summary>
     private static void OpenTaskManager()
