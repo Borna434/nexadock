@@ -310,6 +310,21 @@ public sealed partial class AppsWidget : WidgetViewModel
         return added.Count;
     }
 
+    /// <summary>Moves a pinned app to <paramref name="index"/> among the pinned apps (drag to reorder).</summary>
+    public void MovePinned(AppItemViewModel item, int index)
+    {
+        if (item.Shortcut is not { } pinned)
+        {
+            return;
+        }
+
+        _settings.Update(s =>
+        {
+            var moved = ShortcutOrder.Move(s.Shortcuts, pinned.Id, index);
+            return ReferenceEquals(moved, s.Shortcuts) ? s : s with { Shortcuts = moved, ShortcutsInitialized = true };
+        });
+    }
+
     /// <summary>Right-click menu for one app.</summary>
     public IEnumerable<WidgetMenuItem> GetItemMenu(AppItemViewModel item)
     {

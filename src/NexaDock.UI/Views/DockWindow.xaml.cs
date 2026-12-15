@@ -63,6 +63,7 @@ public partial class DockWindow : Window
     private WidgetViewModel? _pressWidget;
     private GestureMode _gesture;
     private int _dropIndex = -1;
+    private FrameworkElement? _pressApp;
 
     // Hover preview state.
     private AppItemViewModel? _hoverItem;
@@ -78,6 +79,7 @@ public partial class DockWindow : Window
     {
         None,
         TileDrag,
+        AppDrag,
         BarDrag,
     }
 
@@ -429,6 +431,9 @@ public partial class DockWindow : Window
         _pressPoint = e.GetPosition(this);
         _pressTile = FindTile(e.OriginalSource as DependencyObject);
         _pressWidget = _pressTile?.DataContext as WidgetViewModel;
+        _pressApp = _pressWidget is AppsWidget && FindAppItem(e.OriginalSource as DependencyObject) is { DataContext: AppItemViewModel { IsPinned: true } } app
+            ? app
+            : null;
         _pressedButton = FindAncestor(e.OriginalSource as DependencyObject, fe => fe is System.Windows.Controls.Primitives.ButtonBase);
         _gesture = GestureMode.None;
         _logger.LogDebug("Press at {X:0},{Y:0} on {Target} (source {Source}).",
@@ -457,7 +462,15 @@ public partial class DockWindow : Window
         if (_gesture == GestureMode.None)
         {
             var onTile = _pressWidget is not null && _pressWidget is not SpacerWidget;
-            if (onTile && Math.Abs(delta.X) > DragThreshold)
+            if (_pressApp is not null && Math.Abs(delta.X) > DragThreshold)
+            {
+                // A pinned app drags within the pinned apps; the rest of the apps tile stays put.
+                _gesture = GestureMode.AppDrag;
+                _card.CloseCard();
+                HidePreview();
+                CaptureMouse();
+            }
+            else if (onTile && Math.Abs(delta.X) > DragThreshold)
             {
                 _gesture = GestureMode.TileDrag;
                 _card.CloseCard();
@@ -477,6 +490,9 @@ public partial class DockWindow : Window
         {
             case GestureMode.TileDrag:
                 DragTile(delta.X);
+                break;
+            case GestureMode.AppDrag:
+                DragApp(delta.X);
                 break;
             case GestureMode.BarDrag:
                 DragBar();
@@ -501,6 +517,11 @@ public partial class DockWindow : Window
                 e.Handled = true;
                 break;
 
+            case GestureMode.AppDrag:
+                EndAppDrag();
+                e.Handled = true;
+                break;
+
             case GestureMode.BarDrag:
                 EndBarDrag();
                 e.Handled = true;
@@ -519,6 +540,7 @@ public partial class DockWindow : Window
         _pressPoint = null;
         _pressTile = null;
         _pressWidget = null;
+        _pressApp = null;
     }
 
     protected override void OnLostMouseCapture(MouseEventArgs e)
@@ -527,6 +549,10 @@ public partial class DockWindow : Window
         if (_gesture == GestureMode.TileDrag)
         {
             ResetTileTransforms();
+        }
+        else if (_gesture == GestureMode.AppDrag)
+        {
+            ResetAppTransforms();
         }
         else if (_gesture == GestureMode.BarDrag)
         {
@@ -747,6 +773,134 @@ public partial class DockWindow : Window
             t.RenderTransform = Transform.Identity;
             t.Opacity = 1;
             Panel.SetZIndex(ContainerOf(t), 0);
+        }
+
+        _dropIndex = -1;
+    }
+
+    /// <summary>The pinned app buttons of the apps tile <paramref name="app"/> belongs to, in order.</summary>
+    private static List<FrameworkElement> PinnedAppElements(FrameworkElement app)
+    {
+        var list = new List<FrameworkElement>();
+        if (FindAncestor(app, fe => fe is ItemsControl) is not ItemsControl items)
+        {
+            return list;
+        }
+
+        foreach (var data in items.Items)
+        {
+            if (data is not AppItemViewModel { IsPinned: true }
+                || items.ItemContainerGenerator.ContainerFromItem(data) is not DependencyObject container)
+            {
+                continue;
+            }
+
+            if (FindDescendant(container, fe => fe.Tag as string == "AppItem") is { } element)
+            {
+                list.Add(element);
+            }
+        }
+
+        return list;
+    }
+
+    private static FrameworkElement? FindDescendant(DependencyObject root, Func<FrameworkElement, bool> match)
+    {
+        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
+        {
+            var child = VisualTreeHelper.GetChild(root, i);
+            if (child is FrameworkElement fe && match(fe))
+            {
+                return fe;
+            }
+
+            if (FindDescendant(child, match) is { } found)
+            {
+                return found;
+            }
+        }
+
+        return null;
+    }
+
+    private void DragApp(double dx)
+    {
+        if (_pressApp is null)
+        {
+            return;
+        }
+
+        var apps = PinnedAppElements(_pressApp);
+        var dragged = apps.IndexOf(_pressApp);
+        if (dragged < 0)
+        {
+            return;
+        }
+
+        // Stay within the pinned apps.
+        var first = apps[0].TranslatePoint(default, _pressApp).X - ((apps[0].RenderTransform as TranslateTransform)?.X ?? 0);
+        var last = apps[^1].TranslatePoint(default, _pressApp).X - ((apps[^1].RenderTransform as TranslateTransform)?.X ?? 0);
+        var self = (_pressApp.RenderTransform as TranslateTransform)?.X ?? 0;
+        dx = Math.Clamp(dx, first + self, last + self);
+
+        _pressApp.RenderTransform = new TranslateTransform(dx, 0);
+        Panel.SetZIndex(ContainerOfApp(_pressApp), 10);
+        _pressApp.Opacity = 0.85;
+
+        var width = _pressApp.ActualWidth;
+        var target = Math.Clamp(dragged + (int)Math.Round(dx / Math.Max(1, width)), 0, apps.Count - 1);
+        _dropIndex = target;
+
+        for (var i = 0; i < apps.Count; i++)
+        {
+            if (i == dragged)
+            {
+                continue;
+            }
+
+            var offset = 0.0;
+            if (dragged < target && i > dragged && i <= target)
+            {
+                offset = -width;
+            }
+            else if (dragged > target && i >= target && i < dragged)
+            {
+                offset = width;
+            }
+
+            apps[i].RenderTransform = new TranslateTransform(offset, 0);
+        }
+    }
+
+    private static UIElement ContainerOfApp(FrameworkElement app) =>
+        FindAncestor(VisualTreeHelper.GetParent(app), fe => fe is ContentPresenter) ?? app;
+
+    private void EndAppDrag()
+    {
+        var item = _pressApp?.DataContext as AppItemViewModel;
+        var apps = _pressWidget as AppsWidget;
+        var index = _dropIndex;
+        ResetAppTransforms();
+        if (item is not null && apps is not null && index >= 0)
+        {
+            _logger.LogInformation("Pinned app {Name} moved to position {Index}.", item.Name, index);
+            apps.MovePinned(item, index);
+        }
+    }
+
+    private void ResetAppTransforms()
+    {
+        if (_pressApp is not null)
+        {
+            foreach (var a in PinnedAppElements(_pressApp))
+            {
+                a.RenderTransform = Transform.Identity;
+                a.Opacity = 1;
+                Panel.SetZIndex(ContainerOfApp(a), 0);
+            }
+
+            _pressApp.RenderTransform = Transform.Identity;
+            _pressApp.Opacity = 1;
         }
 
         _dropIndex = -1;
