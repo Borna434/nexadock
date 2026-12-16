@@ -54,6 +54,7 @@ public sealed class ShellCommands : IShellCommands
     {
         try
         {
+            ShellOverlay.DismissIfOpen();
             AllowSetForegroundWindow(ASFW_ANY);
             Process.Start(new ProcessStartInfo(target) { UseShellExecute = true })?.Dispose();
         }

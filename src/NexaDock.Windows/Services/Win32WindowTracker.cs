@@ -295,6 +295,8 @@ public sealed class Win32WindowTracker : IWindowTracker, IDisposable
             return;
         }
 
+        ShellOverlay.DismissIfOpen();
+
         if (IsIconic(hwnd))
         {
             ShowWindow(hwnd, SW_RESTORE);

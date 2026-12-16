@@ -20,6 +20,8 @@ public sealed class ShellAppLauncher : IAppLauncher
     {
         ArgumentNullException.ThrowIfNull(shortcut);
 
+        ShellOverlay.DismissIfOpen();
+
         // The click on our non-activating window gave this process foreground rights; pass them on
         // so the launched app comes to the front instead of flashing in the taskbar.
         AllowSetForegroundWindow(ASFW_ANY);
