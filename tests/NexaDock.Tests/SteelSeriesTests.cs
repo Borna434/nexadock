@@ -54,7 +54,7 @@ public class BatteryMemoryTests
 {
     private static readonly DateTime T0 = new(2026, 12, 17, 1, 0, 0);
     private static readonly PeripheralBattery Mouse = new("PRO X Wireless", PeripheralKind.Mouse, 45, false, false);
-    private static readonly PeripheralBattery Headset = new("Arctis 7P+", PeripheralKind.Headset, 75, false, false);
+    private static readonly PeripheralBattery Headset = new("Arctis 7P+", PeripheralKind.Headset, 75, false, false, DropWhenSilent: true);
 
     [Fact]
     public void Mouse_first_then_headset()
@@ -96,5 +96,75 @@ public class BatteryMemoryTests
         m.Update([Mouse], T0);
         Assert.Single(m.Update([], T0.AddHours(5)));
         Assert.Empty(m.Update([], T0.AddHours(7)));
+    }
+}
+
+public class AirPodsTests
+{
+    // Broadcast measured from AirPods Pro 2 (USB-C): both earbuds 80 %, case not reporting.
+    private static readonly byte[] Measured = Convert.FromHexString("07190124202B888F110004A5856DDA301A459D6AC54FD7E1878D7F");
+
+    [Fact]
+    public void Measured_broadcast()
+    {
+        var b = AirPods.Parse(Measured);
+        Assert.NotNull(b);
+        Assert.Equal("AirPods Pro 2", b!.Name);
+        Assert.Equal(PeripheralKind.Earbuds, b.Kind);
+        Assert.Equal(80, b.Percent);
+        Assert.False(b.IsCharging);
+        Assert.True(b.DropWhenSilent);
+        Assert.Equal(["left", "right"], b.Parts!.Select(p => p.Key));
+    }
+
+    private static byte[] With(byte status, byte pods, byte flagsAndCase)
+    {
+        var d = (byte[])Measured.Clone();
+        d[5] = status;
+        d[6] = pods;
+        d[7] = flagsAndCase;
+        return d;
+    }
+
+    [Fact]
+    public void Lowest_earbud_counts_and_case_is_a_part()
+    {
+        // Not flipped (status bit 0x20 set): left = low nibble, right = high nibble.
+        var b = AirPods.Parse(With(0x2B, 0x93, 0x16))!;
+        Assert.Equal(30, b.Percent);
+        Assert.Equal(30, b.Parts!.Single(p => p.Key == "left").Percent);
+        Assert.Equal(90, b.Parts!.Single(p => p.Key == "right").Percent);
+        Assert.True(b.Parts!.Single(p => p.Key == "left").IsCharging);
+        Assert.False(b.Parts!.Single(p => p.Key == "right").IsCharging);
+        Assert.Equal(60, b.Parts!.Single(p => p.Key == "case").Percent);
+        Assert.True(b.IsCharging);
+    }
+
+    [Fact]
+    public void Flipped_primary_swaps_left_and_right()
+    {
+        var b = AirPods.Parse(With(0x0B, 0x93, 0x4F))!;
+        Assert.Equal(90, b.Parts!.Single(p => p.Key == "left").Percent);
+        Assert.Equal(30, b.Parts!.Single(p => p.Key == "right").Percent);
+        Assert.False(b.IsCharging);
+    }
+
+    [Fact]
+    public void One_earbud_out_of_range_and_nothing_known()
+    {
+        var one = AirPods.Parse(With(0x2B, 0xF7, 0x0F))!;
+        Assert.Equal(70, one.Percent);
+        Assert.Equal(["left"], one.Parts!.Select(p => p.Key));
+        Assert.Null(AirPods.Parse(With(0x2B, 0xFF, 0x05)));
+    }
+
+    [Fact]
+    public void Other_broadcasts_are_ignored()
+    {
+        var other = (byte[])Measured.Clone();
+        other[3] = 0x99; // unknown model
+        Assert.Null(AirPods.Parse(other));
+        Assert.Null(AirPods.Parse(new byte[] { 0x10, 0x05, 0x01, 0x18 })); // another Apple message
+        Assert.Null(AirPods.Parse(Measured.AsSpan(0, 6)));
     }
 }

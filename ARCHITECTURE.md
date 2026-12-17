@@ -135,7 +135,7 @@ The taskbar is restored in each of these cases:
 | `IKeyboardLayoutService` | `KeyboardLayoutService` | Layout of the window in front; switching via `WM_INPUTLANGCHANGEREQUEST` |
 | `IRadioService` | `WinRtRadioService` | Wi-Fi and Bluetooth through `Windows.Devices.Radios` |
 | `IBrightnessService` | `BrightnessService` | WMI (laptop panels) and DDC/CI through dxva2 (external monitors), always off the UI thread |
-| `IPeripheralBatteryService` | `PeripheralBatteries` = `LogitechBatteryService` + `SteelSeriesBatteryService` (Arctis 7+ family, request 0xB0 on page 0xFFC0, parsing in `Core/Devices/SteelSeries.cs`); shared HID access in `HidDevices.cs`; | Logitech HID++ 2.0 over the receiver's or device's vendor HID collection (battery features 0x1004/0x1000/0x1001); found devices are cached, protocol parsing in `Core/Devices/HidPp.cs` |
+| `IPeripheralBatteryService` | `PeripheralBatteries` = `LogitechBatteryService` + `SteelSeriesBatteryService` + `AirPodsBatteryService` (passive BLE listen for Apple proximity-pairing broadcasts, only while AirPods are paired; parsing in `Core/Devices/AirPods.cs`) (Arctis 7+ family, request 0xB0 on page 0xFFC0, parsing in `Core/Devices/SteelSeries.cs`); shared HID access in `HidDevices.cs`; | Logitech HID++ 2.0 over the receiver's or device's vendor HID collection (battery features 0x1004/0x1000/0x1001); found devices are cached, protocol parsing in `Core/Devices/HidPp.cs` |
 
 `ISystemMonitor.Sample()` returns a cached snapshot for 1.5 s. Both Pulse and the CPU widget
 sample, and a CPU delta measured over a few milliseconds would be meaningless.

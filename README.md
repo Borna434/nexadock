@@ -70,7 +70,7 @@ and can be uninstalled from there like any other app.
   | **Keyboard Layout** | Current layout (HR, EN…); click to switch | — |
   | **Quick Toggles** | Wi-Fi and Bluetooth on/off, Quick Settings | — |
   | **Brightness** | Level; scroll the mouse wheel to change it | Slider per display (laptop panel or DDC/CI monitor) |
-  | **Device Battery** | Battery % of a Logitech wireless mouse and a SteelSeries Arctis 7+ headset side by side, ⚡ while charging, red when low | Every device found, Check now; works without Logitech or SteelSeries software |
+  | **Device Battery** | Battery % of a Logitech wireless mouse, a SteelSeries Arctis 7+ headset and AirPods side by side, ⚡ while charging, red when low | Every device found, Check now; AirPods left/right/case; works without Logitech, SteelSeries or Apple software |
   | **Claude** | Tokens in the current 5-hour session and time until it resets | Session details, today, 7-day chart, models |
   | **Notification Icons** | Pinned icons of background apps (Discord, Steam…) and a ^ button | Every icon; click and right-click go to the app; choose which are pinned |
   | **Up Next** | Your next calendar event and when it starts | The coming week in calendar colours |

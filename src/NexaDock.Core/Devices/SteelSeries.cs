@@ -54,6 +54,6 @@ public static class SteelSeries
         }
 
         var level = Math.Clamp((int)report[3], 0, MaxLevel);
-        return new PeripheralBattery(name, PeripheralKind.Headset, level * 100 / MaxLevel, report[4] == Charging, IsEstimate: false);
+        return new PeripheralBattery(name, PeripheralKind.Headset, level * 100 / MaxLevel, report[4] == Charging, IsEstimate: false, DropWhenSilent: true);
     }
 }

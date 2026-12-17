@@ -58,7 +58,13 @@ public sealed class SteelSeriesBatteryService : IPeripheralBatteryService
 }
 
 /// <summary>Every peripheral battery reader together, mouse first.</summary>
-public sealed class PeripheralBatteries(LogitechBatteryService logitech, SteelSeriesBatteryService steelSeries) : IPeripheralBatteryService
+public sealed class PeripheralBatteries(LogitechBatteryService logitech, SteelSeriesBatteryService steelSeries, AirPodsBatteryService airPods) : IPeripheralBatteryService
 {
-    public IReadOnlyList<PeripheralBattery> Read() => HidPp.Distinct(logitech.Read().Concat(steelSeries.Read()));
+    public IReadOnlyList<PeripheralBattery> Read()
+    {
+        // The AirPods listen for a few seconds: run that alongside the USB reads.
+        var air = System.Threading.Tasks.Task.Run(airPods.Read);
+        var usb = logitech.Read().Concat(steelSeries.Read()).ToList();
+        return HidPp.Distinct(usb.Concat(air.GetAwaiter().GetResult()));
+    }
 }

@@ -1,4 +1,4 @@
-﻿using System.Windows;
+using System.Windows;
 using System.Windows.Threading;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -119,6 +119,7 @@ public partial class App : Application
         services.AddSingleton<IBrightnessService, BrightnessService>();
         services.AddSingleton<LogitechBatteryService>();
         services.AddSingleton<SteelSeriesBatteryService>();
+        services.AddSingleton<AirPodsBatteryService>();
         services.AddSingleton<NexaDock.Core.Devices.IPeripheralBatteryService, PeripheralBatteries>();
         services.AddSingleton<PulseCenter>();
         services.AddSingleton<WallpaperAccent>();

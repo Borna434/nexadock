@@ -7,11 +7,21 @@ public enum PeripheralKind
     Keyboard,
     Mouse,
     Headset,
+    Earbuds,
 }
 
 /// <param name="Percent">0–100.</param>
 /// <param name="IsEstimate">True when the level is derived from the battery voltage.</param>
-public sealed record PeripheralBattery(string Name, PeripheralKind Kind, int Percent, bool IsCharging, bool IsEstimate);
+/// <param name="Parts">Separate levels of a device in parts (left/right earbud, case).</param>
+/// <param name="DropWhenSilent">
+/// The device is off or packed away when it does not answer (headsets, earbuds), unlike a mouse
+/// that only sleeps: its last reading is not kept.
+/// </param>
+public sealed record PeripheralBattery(string Name, PeripheralKind Kind, int Percent, bool IsCharging, bool IsEstimate,
+    IReadOnlyList<BatteryPart>? Parts = null, bool DropWhenSilent = false);
+
+/// <param name="Key">"left", "right" or "case".</param>
+public sealed record BatteryPart(string Key, int Percent, bool IsCharging);
 
 /// <summary>Batteries of wireless peripherals the bar can read without vendor software.</summary>
 public interface IPeripheralBatteryService

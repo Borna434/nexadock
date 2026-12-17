@@ -621,7 +621,7 @@ public sealed partial class BrightnessWidget : WidgetViewModel
 public sealed record DeviceBatteryRow(string Glyph, string Name, double Percent, string PercentText, string Detail, bool IsLow, bool IsCharging, bool IsAsleep);
 
 /// <summary>
-/// Battery of wireless peripherals (Logitech mice over HID++, SteelSeries Arctis 7+ headsets),
+/// Battery of wireless peripherals (Logitech mice over HID++, SteelSeries Arctis 7+ headsets, AirPods),
 /// read without vendor software. The tile shows every device as a small icon + percentage pair.
 /// Reads run in the background: every 3 minutes once something answers, every 8 seconds for a
 /// while when nothing does (the mouse may be waking up), then once a minute.
@@ -716,12 +716,31 @@ public sealed partial class DeviceBatteryWidget : WidgetViewModel
 
     private static string Percent(PeripheralBattery b) => (b.IsEstimate ? "~" : string.Empty) + $"{b.Percent}%";
 
-    private static string Detail(PeripheralBattery b) => Loc.T(b.IsCharging ? "devbattery.charging" : "devbattery.onBattery");
+    private static string Detail(PeripheralBattery b)
+    {
+        var state = Loc.T(b.IsCharging ? "devbattery.charging" : "devbattery.onBattery");
+        if (b.Parts is not { Count: > 0 } parts)
+        {
+            return state;
+        }
+
+        // Earbuds: "L 80% · R 80% · Case 60%".
+        static string Label(string key) => key switch
+        {
+            "left" => Loc.T("devbattery.part.left"),
+            "right" => Loc.T("devbattery.part.right"),
+            _ => Loc.T("devbattery.part.case"),
+        };
+
+        var each = parts.Select(p => $"{Label(p.Key)} {p.Percent}%{(p.IsCharging ? " ⚡" : string.Empty)}");
+        return string.Join(" · ", each.Append(state));
+    }
 
     private static string GlyphFor(PeripheralKind kind) => WidgetCatalog.Glyph(kind switch
     {
         PeripheralKind.Keyboard => 0xE765,
         PeripheralKind.Headset => 0xE7F6,
+        PeripheralKind.Earbuds => 0xF4C0,
         PeripheralKind.Other => 0xE83F,
         _ => 0xE962,
     });

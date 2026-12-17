@@ -139,7 +139,7 @@ public static class WidgetCatalog
         new(WidgetTypes.Power, "Shut Down", WidgetCategory.System,
             "A small power button at the left end: one click shuts the computer down.", Glyph(0xE7E8)),
         new(WidgetTypes.DeviceBattery, "Device Battery", WidgetCategory.System,
-            "Battery of your Logitech wireless mouse and SteelSeries Arctis 7+ headset, read straight from the devices: no Logitech or SteelSeries software needed.", Glyph(0xE962)),
+            "Battery of your Logitech wireless mouse, SteelSeries Arctis 7+ headset and AirPods, read straight from the devices: no Logitech, SteelSeries or Apple software needed.", Glyph(0xE962)),
 
         // AI
         new(WidgetTypes.Claude, "Claude", WidgetCategory.AI,

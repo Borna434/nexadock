@@ -6,7 +6,7 @@ public sealed record BatteryReading(PeripheralBattery Battery, DateTime ReadAt, 
 /// <summary>
 /// Remembers each device's last reading. A wireless mouse or keyboard sleeps when it is not used
 /// and then does not answer, so it keeps its last reading (marked asleep) for a while. A headset
-/// says itself when it is off, so a headset that does not answer is dropped at once.
+/// that does not answer is off and earbuds are in their case, so those are dropped at once.
 /// </summary>
 public sealed class BatteryMemory
 {
@@ -26,14 +26,14 @@ public sealed class BatteryMemory
 
         foreach (var (name, entry) in _seen.ToList())
         {
-            if (!answered.Contains(name) && (entry.Battery.Kind == PeripheralKind.Headset || now - entry.ReadAt > KeepAsleep))
+            if (!answered.Contains(name) && (entry.Battery.DropWhenSilent || now - entry.ReadAt > KeepAsleep))
             {
                 _seen.Remove(name);
             }
         }
 
         Readings = _seen.Values
-            .OrderBy(e => e.Battery.Kind == PeripheralKind.Mouse ? 0 : e.Battery.Kind == PeripheralKind.Headset ? 1 : 2)
+            .OrderBy(e => e.Battery.Kind switch { PeripheralKind.Mouse => 0, PeripheralKind.Headset => 1, PeripheralKind.Earbuds => 2, _ => 3 })
             .ThenBy(e => e.Battery.Name, StringComparer.OrdinalIgnoreCase)
             .Select(e => new BatteryReading(e.Battery, e.ReadAt, !answered.Contains(e.Battery.Name)))
             .ToList();
