@@ -259,6 +259,14 @@ public static class Strings
         ["widget.recyclebin.desc"] = "What the bin holds; open it or empty it.",
         ["widget.power.name"] = "Shut Down",
         ["widget.power.desc"] = "A small power button at the left end: one click shuts the computer down.",
+        ["widget.devicebattery.name"] = "Mouse Battery",
+        ["widget.devicebattery.desc"] = "Battery of your Logitech wireless mouse (and other Logitech devices), read straight from the device: no Logitech software needed.",
+        ["devbattery.none"] = "No Logitech wireless device answered. If the mouse is asleep, move it; it is checked again in a few seconds.",
+        ["devbattery.charging"] = "Charging",
+        ["devbattery.onBattery"] = "On battery",
+        ["devbattery.asleep"] = "Asleep · last read at {0}",
+        ["devbattery.refresh"] = "Check now",
+        ["devbattery.note"] = "Read directly from the device over the receiver or the cable; no Logitech software needed.",
 
         // Settings
         ["settings.title"] = "{0} Settings",
@@ -862,6 +870,14 @@ public static class Strings
         ["widget.recyclebin.desc"] = "Što je u košu; otvorite ga ili ispraznite.",
         ["widget.power.name"] = "Isključi računalo",
         ["widget.power.desc"] = "Mali gumb za napajanje na lijevom kraju: jedan klik isključuje računalo.",
+        ["widget.devicebattery.name"] = "Baterija miša",
+        ["widget.devicebattery.desc"] = "Baterija bežičnog Logitech miša (i drugih Logitech uređaja), očitana izravno s uređaja, bez Logitechovog softvera.",
+        ["devbattery.none"] = "Nijedan bežični Logitech uređaj se nije javio. Ako miš spava, pomaknite ga; ponovna provjera je za nekoliko sekundi.",
+        ["devbattery.charging"] = "Puni se",
+        ["devbattery.onBattery"] = "Na bateriji",
+        ["devbattery.asleep"] = "Spava · zadnje očitanje u {0}",
+        ["devbattery.refresh"] = "Provjeri sada",
+        ["devbattery.note"] = "Očitano izravno s uređaja preko prijemnika ili kabela, bez Logitechovog softvera.",
 
         // Settings
         ["settings.title"] = "{0} – postavke",

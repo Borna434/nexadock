@@ -65,6 +65,9 @@ public static class WidgetTypes
 
     // Phase 5
     public const string Power = "power";
+
+    // Phase 6
+    public const string DeviceBattery = "devicebattery";
 }
 
 public static class WidgetCatalog
@@ -135,6 +138,8 @@ public static class WidgetCatalog
             "What the bin holds; open it or empty it.", Glyph(0xE74D)),
         new(WidgetTypes.Power, "Shut Down", WidgetCategory.System,
             "A small power button at the left end: one click shuts the computer down.", Glyph(0xE7E8)),
+        new(WidgetTypes.DeviceBattery, "Mouse Battery", WidgetCategory.System,
+            "Battery of your Logitech wireless mouse (and other Logitech devices), read straight from the device: no Logitech software needed.", Glyph(0xE962)),
 
         // AI
         new(WidgetTypes.Claude, "Claude", WidgetCategory.AI,

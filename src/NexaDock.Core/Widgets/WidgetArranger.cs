@@ -50,6 +50,7 @@ public static class WidgetArranger
         WidgetTypes.Brightness,
         WidgetTypes.Volume,
         WidgetTypes.Microphone,
+        WidgetTypes.DeviceBattery,
         WidgetTypes.ControlCenter,
         WidgetTypes.RecycleBin,
         WidgetTypes.Calendar,

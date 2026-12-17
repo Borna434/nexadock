@@ -183,6 +183,7 @@ public sealed class WidgetFactory(IServiceProvider services)
         [WidgetTypes.Agenda] = typeof(AgendaWidget),
         [WidgetTypes.Tray] = typeof(TrayWidget),
         [WidgetTypes.Clipboard] = typeof(ClipboardWidget),
+        [WidgetTypes.DeviceBattery] = typeof(DeviceBatteryWidget),
     };
 
     public static bool IsSupported(string typeId) => Types.ContainsKey(typeId);

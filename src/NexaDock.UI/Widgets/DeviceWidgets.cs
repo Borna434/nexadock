@@ -4,6 +4,7 @@ using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using NexaDock.Core.Abstractions;
+using NexaDock.Core.Devices;
 using NexaDock.Core.Models;
 using NexaDock.Core.Pulse;
 using NexaDock.Core.Widgets;
@@ -613,6 +614,143 @@ public sealed partial class BrightnessWidget : WidgetViewModel
     public override void Dispose()
     {
         _apply.Stop();
+        base.Dispose();
+    }
+}
+
+public sealed record DeviceBatteryRow(string Glyph, string Name, double Percent, string PercentText, string Detail, bool IsLow, bool IsCharging);
+
+/// <summary>
+/// Battery of wireless peripherals (Logitech HID++), read without vendor software. Reads run in the
+/// background: every 3 minutes once a device is found, every 20 seconds while none answers (the
+/// mouse may be waking up or reconnecting to its receiver).
+/// </summary>
+public sealed partial class DeviceBatteryWidget : WidgetViewModel
+{
+    public const int LowPercent = 15;
+    private static readonly TimeSpan Found = TimeSpan.FromMinutes(3);
+    private static readonly TimeSpan Searching = TimeSpan.FromSeconds(8);
+    private static readonly TimeSpan Idle = TimeSpan.FromMinutes(1);
+    private const int QuickRetries = 8;
+    private int _misses;
+
+    private readonly IPeripheralBatteryService _service;
+    private readonly DispatcherTimer _timer;
+    private IReadOnlyList<PeripheralBattery> _last = [];
+    private bool _busy;
+
+    public DeviceBatteryWidget(WidgetPlacement placement, IPeripheralBatteryService service)
+        : base(placement)
+    {
+        _service = service;
+        _timer = new DispatcherTimer(DispatcherPriority.Background) { Interval = Searching };
+        _timer.Tick += async (_, _) => { if (!QuietMode.IsActive) await RefreshAsync(); };
+    }
+
+    public override bool HasCard => true;
+
+    public ObservableCollection<DeviceBatteryRow> Devices { get; } = [];
+
+    [ObservableProperty] private string _glyph = WidgetCatalog.Glyph(0xE962);
+    [ObservableProperty] private string _percentText = "–";
+    [ObservableProperty] private string _toolTip = string.Empty;
+    [ObservableProperty] private bool _isLow;
+    [ObservableProperty] private bool _isCharging;
+    [ObservableProperty] private bool _hasDevice;
+
+    public string ChargingGlyph { get; } = WidgetCatalog.Glyph(0xE945);
+
+    public override string? AccessibleStatus => ToolTip;
+
+    public override async void Start()
+    {
+        await RefreshAsync();
+        _timer.Start();
+    }
+
+    public override async void OnCardOpened() => await RefreshAsync();
+
+    public override void OnLanguageChanged() => Show(_misses == 0 ? _last : []);
+
+    private async Task RefreshAsync()
+    {
+        if (_busy)
+        {
+            return;
+        }
+
+        _busy = true;
+        try
+        {
+            Show(await Task.Run(_service.Read));
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    /// <summary>How long a sleeping device keeps showing its last reading.</summary>
+    private static readonly TimeSpan KeepLastReading = TimeSpan.FromHours(6);
+    private DateTime _readAt;
+
+    private void Show(IReadOnlyList<PeripheralBattery> devices)
+    {
+        var fresh = devices.Count > 0;
+        _misses = fresh ? 0 : _misses + 1;
+
+        // Not found: retry soon (the mouse may be waking up), then back off if it stays off.
+        _timer.Interval = fresh ? Found : _misses <= QuickRetries ? Searching : Idle;
+
+        // A wireless mouse sleeps when it is not moved and then does not answer: keep its last reading.
+        if (fresh)
+        {
+            _last = devices;
+            _readAt = DateTime.Now;
+        }
+        else if (_last.Count > 0 && DateTime.Now - _readAt > KeepLastReading)
+        {
+            _last = [];
+        }
+
+        var asleep = !fresh && _last.Count > 0;
+        string DetailOf(PeripheralBattery d) => asleep ? Loc.F("devbattery.asleep", _readAt.ToString("t", Loc.Instance.Culture)) : Detail(d);
+
+        Devices.Clear();
+        foreach (var d in _last)
+        {
+            Devices.Add(new DeviceBatteryRow(GlyphFor(d.Kind), d.Name, d.Percent, Percent(d), DetailOf(d), IsLowBattery(d), d.IsCharging && !asleep));
+        }
+
+        var top = _last.FirstOrDefault();
+        HasDevice = top is not null;
+        Glyph = GlyphFor(top?.Kind ?? PeripheralKind.Mouse);
+        PercentText = top is null ? "–" : Percent(top);
+        IsLow = top is not null && IsLowBattery(top);
+        IsCharging = !asleep && (top?.IsCharging ?? false);
+        ToolTip = top is null ? Loc.T("devbattery.none") : $"{top.Name}: {Percent(top)} · {DetailOf(top)}";
+    }
+
+    public static bool IsLowBattery(PeripheralBattery b) => !b.IsCharging && b.Percent <= LowPercent;
+
+    private static string Percent(PeripheralBattery b) => (b.IsEstimate ? "~" : string.Empty) + $"{b.Percent}%";
+
+    private static string Detail(PeripheralBattery b) => Loc.T(b.IsCharging ? "devbattery.charging" : "devbattery.onBattery");
+
+    private static string GlyphFor(PeripheralKind kind) => WidgetCatalog.Glyph(kind switch
+    {
+        PeripheralKind.Keyboard => 0xE765,
+        PeripheralKind.Headset => 0xE7F6,
+        PeripheralKind.Other => 0xE83F,
+        _ => 0xE962,
+    });
+
+    [RelayCommand]
+    private Task Refresh() => RefreshAsync();
+
+    public override void Dispose()
+    {
+        _timer.Stop();
         base.Dispose();
     }
 }

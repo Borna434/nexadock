@@ -70,6 +70,8 @@
 - [x] **Accent from the wallpaper**
 - [x] **System icons** with their own Windows flyouts; wheel for volume
 - [x] Automatic releases from version tags; in-app updates verified with SHA-256
+- [x] **Mouse Battery:** Logitech wireless devices read over HID++ (receiver or cable), no
+      Logitech software; keeps the last reading while the mouse sleeps
 
 ## Phase 5: Polish and distribution
 

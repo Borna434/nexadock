@@ -70,6 +70,7 @@ and can be uninstalled from there like any other app.
   | **Keyboard Layout** | Current layout (HR, EN…); click to switch | — |
   | **Quick Toggles** | Wi-Fi and Bluetooth on/off, Quick Settings | — |
   | **Brightness** | Level; scroll the mouse wheel to change it | Slider per display (laptop panel or DDC/CI monitor) |
+  | **Mouse Battery** | Battery % of a Logitech wireless mouse, ⚡ while charging, red when low | Every Logitech device found, Check now; works without Logitech software |
   | **Claude** | Tokens in the current 5-hour session and time until it resets | Session details, today, 7-day chart, models |
   | **Notification Icons** | Pinned icons of background apps (Discord, Steam…) and a ^ button | Every icon; click and right-click go to the app; choose which are pinned |
   | **Up Next** | Your next calendar event and when it starts | The coming week in calendar colours |
