@@ -1275,6 +1275,23 @@
 
 
     <!-- Device battery ======================================================================== -->
+    <!-- A pair of AirPods, drawn as an outline in the style of the bar's icons. -->
+    <Geometry x:Key="AirPodsGeometry">M4.5,1.5 C6.4,1.5 7.4,2.8 7.4,4.4 L7.4,12.6 C7.4,13.3 7,13.7 6.4,13.7 C5.8,13.7 5.4,13.3 5.4,12.6 L5.4,7.2 C5.1,7.3 4.8,7.3 4.5,7.3 C2.9,7.3 1.6,6.1 1.6,4.4 C1.6,2.8 2.9,1.5 4.5,1.5 Z M11.5,1.5 C13.1,1.5 14.4,2.8 14.4,4.4 C14.4,6.1 13.1,7.3 11.5,7.3 C11.2,7.3 10.9,7.3 10.6,7.2 L10.6,12.6 C10.6,13.3 10.2,13.7 9.6,13.7 C9,13.7 8.6,13.3 8.6,12.6 L8.6,4.4 C8.6,2.8 9.6,1.5 11.5,1.5 Z</Geometry>
+
+    <!-- A device's icon: a font glyph, or the drawn AirPods. -->
+    <DataTemplate x:Key="DeviceBatteryRow.Icon" DataType="{x:Type w:DeviceBatteryRow}">
+        <Grid VerticalAlignment="Center">
+            <TextBlock x:Name="Glyph" Text="{Binding Glyph}" FontFamily="{StaticResource IconFont}" FontSize="14" Foreground="{DynamicResource Bar.Foreground}" VerticalAlignment="Center" />
+            <Path x:Name="Pods" Data="{StaticResource AirPodsGeometry}" Stroke="{DynamicResource Bar.Foreground}" StrokeThickness="1.1" StrokeLineJoin="Round"
+                  Stretch="Uniform" Width="14" Height="14" Margin="0,1,0,0" VerticalAlignment="Center" Visibility="Collapsed" />
+        </Grid>
+        <DataTemplate.Triggers>
+            <DataTrigger Binding="{Binding IsEarbuds}" Value="True">
+                <Setter TargetName="Glyph" Property="Visibility" Value="Collapsed" />
+                <Setter TargetName="Pods" Property="Visibility" Value="Visible" />
+            </DataTrigger>
+        </DataTemplate.Triggers>
+    </DataTemplate>
     <DataTemplate x:Key="DeviceBatteryWidget.Tile" DataType="{x:Type w:DeviceBatteryWidget}">
         <Grid VerticalAlignment="Center" ToolTip="{Binding ToolTip}">
             <!-- Nothing found yet: a mouse and a dash. -->
@@ -1290,7 +1307,7 @@
                 <ItemsControl.ItemTemplate>
                     <DataTemplate DataType="{x:Type w:DeviceBatteryRow}">
                         <StackPanel x:Name="Pair" Orientation="Horizontal" Margin="4.5,0">
-                            <TextBlock Text="{Binding Glyph}" FontFamily="{StaticResource IconFont}" FontSize="14" Foreground="{DynamicResource Bar.Foreground}" VerticalAlignment="Center" />
+                            <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource DeviceBatteryRow.Icon}" VerticalAlignment="Center" />
                             <TextBlock x:Name="Percent" Text="{Binding PercentText}" Style="{StaticResource Bar.Text}" FontSize="12" FontWeight="SemiBold" Margin="5,0,0,0" VerticalAlignment="Center" />
                             <TextBlock x:Name="Bolt" Text="&#xE945;" FontFamily="{StaticResource IconFont}" FontSize="10" Foreground="#7CD992"
                                        Margin="2,0,0,0" VerticalAlignment="Center" Visibility="Collapsed" />
@@ -1323,7 +1340,7 @@
                         <StackPanel Margin="0,0,0,12">
                             <Grid>
                                 <StackPanel Orientation="Horizontal">
-                                    <TextBlock Text="{Binding Glyph}" FontFamily="{StaticResource IconFont}" FontSize="14" Foreground="{DynamicResource Bar.Foreground}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                    <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource DeviceBatteryRow.Icon}" VerticalAlignment="Center" Margin="0,0,8,0" />
                                     <TextBlock Text="{Binding Name}" Style="{StaticResource Card.Body}" FontWeight="SemiBold" VerticalAlignment="Center" />
                                 </StackPanel>
                                 <TextBlock Text="{Binding PercentText}" Style="{StaticResource Card.Label}" HorizontalAlignment="Right" VerticalAlignment="Center" />

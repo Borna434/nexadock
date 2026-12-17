@@ -618,7 +618,7 @@ public sealed partial class BrightnessWidget : WidgetViewModel
     }
 }
 
-public sealed record DeviceBatteryRow(string Glyph, string Name, double Percent, string PercentText, string Detail, bool IsLow, bool IsCharging, bool IsAsleep);
+public sealed record DeviceBatteryRow(string Glyph, string Name, double Percent, string PercentText, string Detail, bool IsLow, bool IsCharging, bool IsAsleep, bool IsEarbuds = false);
 
 /// <summary>
 /// Battery of wireless peripherals (Logitech mice over HID++, SteelSeries Arctis 7+ headsets, AirPods),
@@ -703,7 +703,7 @@ public sealed partial class DeviceBatteryWidget : WidgetViewModel
         {
             var b = r.Battery;
             var detail = r.IsAsleep ? Loc.F("devbattery.asleep", r.ReadAt.ToString("t", Loc.Instance.Culture)) : Detail(b);
-            Devices.Add(new DeviceBatteryRow(GlyphFor(b.Kind), b.Name, b.Percent, Percent(b), detail, IsLowBattery(b), b.IsCharging && !r.IsAsleep, r.IsAsleep));
+            Devices.Add(new DeviceBatteryRow(GlyphFor(b.Kind), b.Name, b.Percent, Percent(b), detail, IsLowBattery(b), b.IsCharging && !r.IsAsleep, r.IsAsleep, b.Kind == PeripheralKind.Earbuds));
         }
 
         HasDevice = Devices.Count > 0;
