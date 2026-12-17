@@ -618,12 +618,13 @@ public sealed partial class BrightnessWidget : WidgetViewModel
     }
 }
 
-public sealed record DeviceBatteryRow(string Glyph, string Name, double Percent, string PercentText, string Detail, bool IsLow, bool IsCharging);
+public sealed record DeviceBatteryRow(string Glyph, string Name, double Percent, string PercentText, string Detail, bool IsLow, bool IsCharging, bool IsAsleep);
 
 /// <summary>
-/// Battery of wireless peripherals (Logitech HID++), read without vendor software. Reads run in the
-/// background: every 3 minutes once a device is found, every 20 seconds while none answers (the
-/// mouse may be waking up or reconnecting to its receiver).
+/// Battery of wireless peripherals (Logitech mice over HID++, SteelSeries Arctis 7+ headsets),
+/// read without vendor software. The tile shows every device as a small icon + percentage pair.
+/// Reads run in the background: every 3 minutes once something answers, every 8 seconds for a
+/// while when nothing does (the mouse may be waking up), then once a minute.
 /// </summary>
 public sealed partial class DeviceBatteryWidget : WidgetViewModel
 {
@@ -632,11 +633,11 @@ public sealed partial class DeviceBatteryWidget : WidgetViewModel
     private static readonly TimeSpan Searching = TimeSpan.FromSeconds(8);
     private static readonly TimeSpan Idle = TimeSpan.FromMinutes(1);
     private const int QuickRetries = 8;
-    private int _misses;
 
     private readonly IPeripheralBatteryService _service;
     private readonly DispatcherTimer _timer;
-    private IReadOnlyList<PeripheralBattery> _last = [];
+    private readonly BatteryMemory _memory = new();
+    private int _misses;
     private bool _busy;
 
     public DeviceBatteryWidget(WidgetPlacement placement, IPeripheralBatteryService service)
@@ -651,12 +652,10 @@ public sealed partial class DeviceBatteryWidget : WidgetViewModel
 
     public ObservableCollection<DeviceBatteryRow> Devices { get; } = [];
 
-    [ObservableProperty] private string _glyph = WidgetCatalog.Glyph(0xE962);
-    [ObservableProperty] private string _percentText = "–";
     [ObservableProperty] private string _toolTip = string.Empty;
-    [ObservableProperty] private bool _isLow;
-    [ObservableProperty] private bool _isCharging;
     [ObservableProperty] private bool _hasDevice;
+
+    public string EmptyGlyph { get; } = WidgetCatalog.Glyph(0xE962);
 
     public string ChargingGlyph { get; } = WidgetCatalog.Glyph(0xE945);
 
@@ -664,13 +663,14 @@ public sealed partial class DeviceBatteryWidget : WidgetViewModel
 
     public override async void Start()
     {
+        Render();
         await RefreshAsync();
         _timer.Start();
     }
 
     public override async void OnCardOpened() => await RefreshAsync();
 
-    public override void OnLanguageChanged() => Show(_misses == 0 ? _last : []);
+    public override void OnLanguageChanged() => Render();
 
     private async Task RefreshAsync()
     {
@@ -682,7 +682,13 @@ public sealed partial class DeviceBatteryWidget : WidgetViewModel
         _busy = true;
         try
         {
-            Show(await Task.Run(_service.Read));
+            var fresh = await Task.Run(_service.Read);
+            _misses = fresh.Count > 0 ? 0 : _misses + 1;
+
+            // Nothing answered: retry soon (the mouse may be waking up), then back off.
+            _timer.Interval = fresh.Count > 0 ? Found : _misses <= QuickRetries ? Searching : Idle;
+            _memory.Update(fresh, DateTime.Now);
+            Render();
         }
         finally
         {
@@ -690,45 +696,20 @@ public sealed partial class DeviceBatteryWidget : WidgetViewModel
         }
     }
 
-    /// <summary>How long a sleeping device keeps showing its last reading.</summary>
-    private static readonly TimeSpan KeepLastReading = TimeSpan.FromHours(6);
-    private DateTime _readAt;
-
-    private void Show(IReadOnlyList<PeripheralBattery> devices)
+    private void Render()
     {
-        var fresh = devices.Count > 0;
-        _misses = fresh ? 0 : _misses + 1;
-
-        // Not found: retry soon (the mouse may be waking up), then back off if it stays off.
-        _timer.Interval = fresh ? Found : _misses <= QuickRetries ? Searching : Idle;
-
-        // A wireless mouse sleeps when it is not moved and then does not answer: keep its last reading.
-        if (fresh)
-        {
-            _last = devices;
-            _readAt = DateTime.Now;
-        }
-        else if (_last.Count > 0 && DateTime.Now - _readAt > KeepLastReading)
-        {
-            _last = [];
-        }
-
-        var asleep = !fresh && _last.Count > 0;
-        string DetailOf(PeripheralBattery d) => asleep ? Loc.F("devbattery.asleep", _readAt.ToString("t", Loc.Instance.Culture)) : Detail(d);
-
         Devices.Clear();
-        foreach (var d in _last)
+        foreach (var r in _memory.Readings)
         {
-            Devices.Add(new DeviceBatteryRow(GlyphFor(d.Kind), d.Name, d.Percent, Percent(d), DetailOf(d), IsLowBattery(d), d.IsCharging && !asleep));
+            var b = r.Battery;
+            var detail = r.IsAsleep ? Loc.F("devbattery.asleep", r.ReadAt.ToString("t", Loc.Instance.Culture)) : Detail(b);
+            Devices.Add(new DeviceBatteryRow(GlyphFor(b.Kind), b.Name, b.Percent, Percent(b), detail, IsLowBattery(b), b.IsCharging && !r.IsAsleep, r.IsAsleep));
         }
 
-        var top = _last.FirstOrDefault();
-        HasDevice = top is not null;
-        Glyph = GlyphFor(top?.Kind ?? PeripheralKind.Mouse);
-        PercentText = top is null ? "–" : Percent(top);
-        IsLow = top is not null && IsLowBattery(top);
-        IsCharging = !asleep && (top?.IsCharging ?? false);
-        ToolTip = top is null ? Loc.T("devbattery.none") : $"{top.Name}: {Percent(top)} · {DetailOf(top)}";
+        HasDevice = Devices.Count > 0;
+        ToolTip = HasDevice
+            ? string.Join(Environment.NewLine, Devices.Select(d => $"{d.Name}: {d.PercentText} · {d.Detail}"))
+            : Loc.T("devbattery.none");
     }
 
     public static bool IsLowBattery(PeripheralBattery b) => !b.IsCharging && b.Percent <= LowPercent;

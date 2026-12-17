@@ -117,7 +117,9 @@ public partial class App : Application
         services.AddSingleton<IWifiService, WifiService>();
         services.AddSingleton<IPowerService, PowerService>();
         services.AddSingleton<IBrightnessService, BrightnessService>();
-        services.AddSingleton<NexaDock.Core.Devices.IPeripheralBatteryService, LogitechBatteryService>();
+        services.AddSingleton<LogitechBatteryService>();
+        services.AddSingleton<SteelSeriesBatteryService>();
+        services.AddSingleton<NexaDock.Core.Devices.IPeripheralBatteryService, PeripheralBatteries>();
         services.AddSingleton<PulseCenter>();
         services.AddSingleton<WallpaperAccent>();
         services.AddSingleton<NexaDock.Core.Calendar.ICalendarSource, NexaDock.Infrastructure.Calendar.IcsCalendarSource>();

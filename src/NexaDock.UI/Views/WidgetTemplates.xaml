@@ -1276,20 +1276,40 @@
 
     <!-- Device battery ======================================================================== -->
     <DataTemplate x:Key="DeviceBatteryWidget.Tile" DataType="{x:Type w:DeviceBatteryWidget}">
-        <StackPanel Orientation="Horizontal" VerticalAlignment="Center" ToolTip="{Binding ToolTip}">
-            <TextBlock Text="{Binding Glyph}" FontFamily="{StaticResource IconFont}" FontSize="15" Foreground="{DynamicResource Bar.Foreground}" VerticalAlignment="Center" />
-            <TextBlock x:Name="Percent" Text="{Binding PercentText}" Style="{StaticResource Bar.Text}" FontSize="12.5" FontWeight="SemiBold" Margin="7,0,0,0" VerticalAlignment="Center" />
-            <TextBlock x:Name="Bolt" Text="{Binding ChargingGlyph}" FontFamily="{StaticResource IconFont}" FontSize="11" Foreground="#7CD992"
-                       Margin="3,0,0,0" VerticalAlignment="Center" Visibility="Collapsed" />
-        </StackPanel>
-        <DataTemplate.Triggers>
-            <DataTrigger Binding="{Binding IsLow}" Value="True">
-                <Setter TargetName="Percent" Property="Foreground" Value="#FF6B6F" />
-            </DataTrigger>
-            <DataTrigger Binding="{Binding IsCharging}" Value="True">
-                <Setter TargetName="Bolt" Property="Visibility" Value="Visible" />
-            </DataTrigger>
-        </DataTemplate.Triggers>
+        <Grid VerticalAlignment="Center" ToolTip="{Binding ToolTip}">
+            <!-- Nothing found yet: a mouse and a dash. -->
+            <StackPanel Orientation="Horizontal" Visibility="{Binding HasDevice, Converter={StaticResource InverseBoolToVisibility}}">
+                <TextBlock Text="{Binding EmptyGlyph}" FontFamily="{StaticResource IconFont}" FontSize="14" Foreground="{DynamicResource Bar.Foreground}" VerticalAlignment="Center" />
+                <TextBlock Text="–" Style="{StaticResource Bar.Text}" FontSize="12" FontWeight="SemiBold" Margin="6,0,0,0" VerticalAlignment="Center" />
+            </StackPanel>
+            <!-- One small icon + percentage pair per device (mouse first, then headset). -->
+            <ItemsControl ItemsSource="{Binding Devices}" Focusable="False" IsHitTestVisible="False" Margin="-4.5,0">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="{x:Type w:DeviceBatteryRow}">
+                        <StackPanel x:Name="Pair" Orientation="Horizontal" Margin="4.5,0">
+                            <TextBlock Text="{Binding Glyph}" FontFamily="{StaticResource IconFont}" FontSize="14" Foreground="{DynamicResource Bar.Foreground}" VerticalAlignment="Center" />
+                            <TextBlock x:Name="Percent" Text="{Binding PercentText}" Style="{StaticResource Bar.Text}" FontSize="12" FontWeight="SemiBold" Margin="5,0,0,0" VerticalAlignment="Center" />
+                            <TextBlock x:Name="Bolt" Text="&#xE945;" FontFamily="{StaticResource IconFont}" FontSize="10" Foreground="#7CD992"
+                                       Margin="2,0,0,0" VerticalAlignment="Center" Visibility="Collapsed" />
+                        </StackPanel>
+                        <DataTemplate.Triggers>
+                            <DataTrigger Binding="{Binding IsLow}" Value="True">
+                                <Setter TargetName="Percent" Property="Foreground" Value="#FF6B6F" />
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding IsCharging}" Value="True">
+                                <Setter TargetName="Bolt" Property="Visibility" Value="Visible" />
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding IsAsleep}" Value="True">
+                                <Setter TargetName="Pair" Property="Opacity" Value="0.55" />
+                            </DataTrigger>
+                        </DataTemplate.Triggers>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </Grid>
     </DataTemplate>
 
     <DataTemplate x:Key="DeviceBatteryWidget.Card" DataType="{x:Type w:DeviceBatteryWidget}">
