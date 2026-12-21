@@ -9,10 +9,18 @@ namespace NexaDock.Core.Launcher;
 /// </summary>
 public static class Calculator
 {
+    /// <summary>Longer text is a paste, not a sum; deep nesting would overflow the stack and end the app.</summary>
+    private const int MaxLength = 300;
+
     public static bool TryEvaluate(string input, out double value)
     {
         value = 0;
         var text = input.Trim();
+        if (text.Length > MaxLength)
+        {
+            return false;
+        }
+
         if (text.StartsWith('='))
         {
             text = text[1..];
@@ -76,10 +84,10 @@ public static class Calculator
             return value;
         }
 
-        // term := power (('*' | '/' | '%') power)*
+        // term := unary (('*' | '/' | '%') unary)*
         private double ParseTerm()
         {
-            var value = ParsePower();
+            var value = ParseUnary();
             while (!AtEnd && (Peek == '*' || Peek == '/' || Peek == '%'))
             {
                 var op = text[_pos++];
@@ -91,7 +99,7 @@ public static class Calculator
                     continue;
                 }
 
-                var right = ParsePower();
+                var right = ParseUnary();
                 value = op switch
                 {
                     '*' => value * right,
@@ -103,19 +111,20 @@ public static class Calculator
             return value;
         }
 
-        // power := unary ('^' power)?
+        // power := primary ('^' unary)?
         private double ParsePower()
         {
-            var value = ParseUnary();
+            var value = ParsePrimary();
             if (!AtEnd && Peek == '^')
             {
                 _pos++;
-                value = Math.Pow(value, ParsePower());
+                value = Math.Pow(value, ParseUnary());
             }
 
             return value;
         }
 
+        // unary := ('-' | '+') unary | power, so -2^2 is -(2^2)
         private double ParseUnary()
         {
             if (!AtEnd && (Peek == '-' || Peek == '+'))
@@ -125,7 +134,7 @@ public static class Calculator
                 return negative ? -v : v;
             }
 
-            return ParsePrimary();
+            return ParsePower();
         }
 
         private double ParsePrimary()

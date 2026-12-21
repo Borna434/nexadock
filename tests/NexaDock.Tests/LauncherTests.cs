@@ -11,6 +11,10 @@ public class LauncherTests
     [InlineData("2+3*4", 14)]
     [InlineData("(2+3)*4", 20)]
     [InlineData("2^10", 1024)]
+    [InlineData("-2^2", -4)]
+    [InlineData("(-2)^2", 4)]
+    [InlineData("2^-1", 0.5)]
+    [InlineData("2^3^2", 512)]
     [InlineData("=10/4", 2.5)]
     [InlineData("2,5*2", 5)]
     [InlineData("1.234,5+0,5", 1235)]
@@ -23,6 +27,14 @@ public class LauncherTests
     {
         Assert.True(Calculator.TryEvaluate(input, out var v));
         Assert.Equal(expected, v, 9);
+    }
+
+    [Fact]
+    public void Calculator_survives_a_long_nested_paste()
+    {
+        Assert.False(Calculator.TryEvaluate(new string('(', 100_000) + "1+1", out _));
+        Assert.True(Calculator.TryEvaluate(new string('(', 140) + "1+1" + new string(')', 140), out var v));
+        Assert.Equal(2, v);
     }
 
     [Theory]
