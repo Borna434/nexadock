@@ -106,9 +106,10 @@ public sealed partial class ClaudeWidget : WidgetViewModel
         {
             var found = _source.LogsFound;
             var limitsTask = _limitsSource.GetAsync();
-            var entries = found ? await Task.Run(_source.ReadRecent) : [];
+            var summary = await Task.Run(() => // 30 days of messages: too much for the UI thread
+                ClaudeUsageCalculator.Summarize(found ? _source.ReadRecent() : [], DateTimeOffset.UtcNow, TimeZoneInfo.Local, found));
             _limits = await limitsTask;
-            _summary = ClaudeUsageCalculator.Summarize(entries, DateTimeOffset.UtcNow, TimeZoneInfo.Local, found);
+            _summary = summary;
             Present();
             UpdatePulse();
         }

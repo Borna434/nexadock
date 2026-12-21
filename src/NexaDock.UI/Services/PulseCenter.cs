@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.IO;
 using System.Windows.Threading;
 using NexaDock.Core.Abstractions;
 using NexaDock.Core.Pulse;
@@ -19,6 +20,7 @@ public sealed class PulseCenter
     private readonly List<double> _cpuSamples = [];
     private readonly DispatcherTimer _fast;
     private readonly DispatcherTimer _slow;
+    private readonly DispatcherTimer _drives;
 
     public PulseCenter(ISettingsService settings, ISystemMonitor system, IStorageNetworkMonitor storage)
     {
@@ -26,9 +28,13 @@ public sealed class PulseCenter
         _system = system;
         _storage = storage;
         _fast = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromSeconds(2) };
-        _fast.Tick += (_, _) => { if (!QuietMode.IsActive) CheckCpu(); };
+        _fast.Tick += (_, _) => { if (IsWatching) CheckCpu(); };
         _slow = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromSeconds(30) };
-        _slow.Tick += (_, _) => { if (!QuietMode.IsActive) CheckSlow(); };
+        _slow.Tick += (_, _) => { if (IsWatching) CheckBattery(); };
+
+        // Free space changes slowly, and asking for it can wake a sleeping hard disk.
+        _drives = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMinutes(5) };
+        _drives.Tick += async (_, _) => { if (IsWatching) await CheckDrivesAsync(); };
         _settings.Changed += (_, e) =>
         {
             if (!e.Current.PulseEnabled && Alerts.Count > 0)
@@ -44,11 +50,18 @@ public sealed class PulseCenter
 
     public event EventHandler? Changed;
 
-    public void Start()
+    private bool IsWatching => !QuietMode.IsActive && _settings.Current.PulseEnabled;
+
+    public async void Start()
     {
         _fast.Start();
         _slow.Start();
-        CheckSlow();
+        _drives.Start();
+        if (IsWatching)
+        {
+            CheckBattery();
+            await CheckDrivesAsync();
+        }
     }
 
     public void Raise(PulseAlert alert)
@@ -133,11 +146,19 @@ public sealed class PulseCenter
         Apply("cpu", PulseRules.Cpu(_cpuSamples));
     }
 
-    private void CheckSlow()
+    private void CheckBattery() => Apply("battery", PulseRules.Battery(_system.GetPower()));
+
+    private async Task CheckDrivesAsync()
     {
-        Apply("battery", PulseRules.Battery(_system.GetPower()));
-        var drives = _storage.GetDrives().Select(d => new DriveSpace(d.Name, d.FreeBytes, d.TotalBytes, d.IsSystem));
-        Apply("storage", PulseRules.Storage(drives));
+        try
+        {
+            var drives = await Task.Run(_storage.GetDrives); // a disk that has to spin up takes seconds
+            Apply("storage", PulseRules.Storage(drives.Select(d => new DriveSpace(d.Name, d.FreeBytes, d.TotalBytes, d.IsSystem))));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // The drive list is not available right now; the next check tries again.
+        }
     }
 
     /// <summary>Raises the alert while its rule fires; clears it (and its dismissal) once the rule stops.</summary>

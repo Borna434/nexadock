@@ -476,8 +476,8 @@ public sealed partial class QuickTogglesWidget : WidgetViewModel
 
     public override async void Start()
     {
+        _timer.Start(); // before the wait: a widget removed meanwhile has stopped it for good
         await RefreshAsync();
-        _timer.Start();
     }
 
     public override async void ApplySettings(DockSettings settings) => await RefreshAsync();
@@ -664,8 +664,8 @@ public sealed partial class DeviceBatteryWidget : WidgetViewModel
     public override async void Start()
     {
         Render();
+        _timer.Start(); // before the wait: a widget removed meanwhile has stopped it for good
         await RefreshAsync();
-        _timer.Start();
     }
 
     public override async void OnCardOpened() => await RefreshAsync();

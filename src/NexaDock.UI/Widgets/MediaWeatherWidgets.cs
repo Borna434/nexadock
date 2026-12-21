@@ -228,9 +228,9 @@ public sealed partial class NowPlayingWidget : WidgetViewModel
     public override async void Start()
     {
         _media.Changed += OnMediaChanged;
+        _progress.Start(); // before the wait: a widget removed meanwhile has stopped it for good
         await _media.StartAsync();
         Apply(_media.Current);
-        _progress.Start();
     }
 
     private void OnMediaChanged(object? sender, EventArgs e) => Apply(_media.Current);

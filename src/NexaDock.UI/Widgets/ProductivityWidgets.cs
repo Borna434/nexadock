@@ -76,8 +76,6 @@ public sealed partial class FocusWidget : WidgetViewModel
         Refresh();
     }
 
-    public override void Start() => _timer.Start();
-
     private void Tick()
     {
         var finished = _session.Tick();
@@ -97,6 +95,7 @@ public sealed partial class FocusWidget : WidgetViewModel
         RemainingText = TimeText.Clock(_session.Remaining);
         ProgressPercent = _session.Phase == FocusPhase.Idle ? 0 : _session.Progress * 100;
         IsRunning = _session.IsRunning;
+        _timer.IsEnabled = IsRunning; // nothing moves while idle or paused
         IsBreak = _session.Phase is FocusPhase.ShortBreak or FocusPhase.LongBreak;
         PhaseText = Loc.T(_session.Phase switch
         {
@@ -191,8 +190,6 @@ public sealed partial class TimerWidget : WidgetViewModel
 
     partial void OnIsRunningChanged(bool value) => OnPropertyChanged(nameof(ToggleGlyph));
 
-    public override void Start() => _timer.Start();
-
     private void Tick()
     {
         if (_countdown.Tick())
@@ -210,6 +207,7 @@ public sealed partial class TimerWidget : WidgetViewModel
         RemainingText = TimeText.Clock(_countdown.Remaining);
         ProgressPercent = _countdown.Progress * 100;
         IsRunning = _countdown.IsRunning;
+        _timer.IsEnabled = IsRunning; // nothing moves while idle or paused
         IsFinished = _countdown.IsFinished;
     }
 
