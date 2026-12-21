@@ -170,7 +170,7 @@ sample, and a CPU delta measured over a few milliseconds would be meaningless.
 
 - **Rules:** `Core/Pulse/PulseRules` turns readings into `PulseAlert`s (unit-tested thresholds).
 - **`PulseCenter` (UI):**
-  - Checks CPU every 2 s, and battery and disk every 30 s. Widgets raise their own alerts (a
+  - Checks CPU every 2 s, battery every 30 s and disks every 5 minutes (off the UI thread), only while alerts are on. Widgets raise their own alerts (a
     finished Focus round or timer).
   - Dismissed alerts stay suppressed until their condition clears.
   - Opening a widget's card acknowledges its informational alerts.
@@ -325,13 +325,13 @@ used to leave an empty glass window.
 
 ## Tests
 
-`tests/NexaDock.Tests` has 165 tests covering:
+`tests/NexaDock.Tests` (Windows, references Core, Infrastructure and UI) has more than 300 tests covering:
 
 - **Placement:** full width and compact, edges, DPI, monitor bounds vs work area, padding, the
   reserved strip.
 - **Monitors:** selection and fallback, monitor from a point.
 - **Settings:** normalization, tolerant JSON, debounced and failure-safe saving, SQLite persistence
-  and corruption recovery.
+  and recovery: only a damaged database is set aside, a locked file or a full disk is not.
 - **Widget layout:** validation, duplicates, caps.
 - **Weather codes:** mapping to icons.
 - **Profiles:** layout mirroring, activation, trigger priority, overnight schedules, trigger cleanup, JSON round trip.

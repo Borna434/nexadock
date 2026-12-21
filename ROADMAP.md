@@ -46,8 +46,7 @@
 
 - [x] **Centred like Windows 11:** the apps stay in the middle; widgets before them start at the
       left edge, widgets after them end at the right edge; overflow hides outer tiles first
-- [x] **Automatic arrangement** in a logical order (right-click › Arrange widgets); new widgets
-      land in their place; Day Number is dropped when the Clock already shows the date
+- [x] **Automatic arrangement** in a logical order; new widgets land in their place; Day Number is dropped when the Clock already shows the date
 - [x] **Edge to edge:** flush with the screen edge by default (square corners, single rim line);
       maximised windows stop exactly at the glass
 - [x] **Notification icons** of background apps (via ManagedShell): pinned icons on the bar, the

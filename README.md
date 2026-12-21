@@ -7,7 +7,7 @@ apps, and live widgets in one glass strip, optionally replacing the Windows task
 
 ![NexaDock bar in Croatian with Phase 3 widgets](docs/images/bar-phase3-hr.jpg)
 
-> **Status:** 0.8, on the way to 1.0. A real taskbar replacement: apps centred like Windows 11,
+> **Status:** 0.10, on the way to 1.0. A real taskbar replacement: apps centred like Windows 11,
 > notification icons, a bar on every display, Google and Outlook calendars, liquid glass, search
 > (Alt+Space), clipboard history (Win+Alt+V), backup, crash reports and automatic updates.
 > New here? Read the **[user guide](docs/USER-GUIDE.md)** ([hrvatski](docs/VODIC.md)).
@@ -31,8 +31,7 @@ and can be uninstalled from there like any other app.
 - **Centred like Windows 11, edge to edge:**
   - Start and your apps stay in the middle of the bar, however many you pin.
   - Widgets before them start at the left edge; widgets after them end at the right edge.
-  - Widgets are arranged in a logical order. Rearrange them by dragging, or right-click the bar ›
-    **Arrange widgets**.
+  - New widgets land in a logical place. Rearrange them by dragging.
   - The bar sits flush on the screen edge like the Windows taskbar, and maximised windows stop
     exactly at the glass. Set an edge gap above 0 for a floating, rounded bar.
 - **Apps widget:** a Start button, pinned apps and every open window, merged like a taskbar.
