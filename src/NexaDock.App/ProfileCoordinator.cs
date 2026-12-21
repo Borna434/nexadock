@@ -1,6 +1,7 @@
 using System.Windows.Threading;
 using Microsoft.Extensions.Logging;
 using NexaDock.Core.Abstractions;
+using NexaDock.Core.Models;
 using NexaDock.Core.Profiles;
 
 namespace NexaDock.App;
@@ -35,7 +36,19 @@ public sealed class ProfileCoordinator : IDisposable
     public void Start()
     {
         _lastResolved = Resolve();
-        _timer.Start();
+        _settings.Changed += OnSettingsChanged;
+        _timer.IsEnabled = IsNeeded(_settings.Current);
+    }
+
+    private static bool IsNeeded(DockSettings s) => s.AutoSwitchProfiles && s.Profiles.Count >= 2;
+
+    private void OnSettingsChanged(object? sender, SettingsChangedEventArgs e)
+    {
+        _timer.IsEnabled = IsNeeded(e.Current);
+        if (!_timer.IsEnabled)
+        {
+            _pending = null;
+        }
     }
 
     private string Resolve()
@@ -47,12 +60,6 @@ public sealed class ProfileCoordinator : IDisposable
     private void Evaluate()
     {
         var s = _settings.Current;
-        if (!s.AutoSwitchProfiles || s.Profiles.Count < 2)
-        {
-            _pending = null;
-            return;
-        }
-
         var resolved = Resolve();
         if (resolved == _lastResolved)
         {
@@ -82,5 +89,9 @@ public sealed class ProfileCoordinator : IDisposable
         }
     }
 
-    public void Dispose() => _timer.Stop();
+    public void Dispose()
+    {
+        _settings.Changed -= OnSettingsChanged;
+        _timer.Stop();
+    }
 }

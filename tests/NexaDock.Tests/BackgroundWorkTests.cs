@@ -125,6 +125,31 @@ public class BackgroundWorkTests
     }
 
     [Fact]
+    public void The_clock_wakes_about_once_a_second()
+    {
+        var ticks = 0;
+        var wakes = 0;
+        var thread = new Thread(() =>
+        {
+            var frame = new DispatcherFrame();
+            void OnTick(object? sender, EventArgs e) => ticks++;
+            ClockTicker.Subscribe(OnTick);
+            Dispatcher.CurrentDispatcher.Hooks.OperationCompleted += (_, e) => wakes += e.Operation.Priority == DispatcherPriority.Background ? 1 : 0;
+            var stop = new DispatcherTimer(DispatcherPriority.Send) { Interval = TimeSpan.FromSeconds(3.5) };
+            stop.Tick += (_, _) => frame.Continue = false;
+            stop.Start();
+            Dispatcher.PushFrame(frame);
+            stop.Stop();
+            ClockTicker.Unsubscribe(OnTick);
+        });
+        thread.Start();
+        Assert.True(thread.Join(TimeSpan.FromSeconds(20)));
+
+        Assert.InRange(ticks, 2, 4);
+        Assert.InRange(wakes, 2, 6); // it used to be 14: four times a second
+    }
+
+    [Fact]
     public async Task Drives_are_read_off_the_calling_thread()
     {
         using var settings = Settings();

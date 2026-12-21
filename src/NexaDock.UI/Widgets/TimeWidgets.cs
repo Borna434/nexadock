@@ -12,10 +12,11 @@ using NexaDock.UI.Services;
 
 namespace NexaDock.UI.Widgets;
 
-/// <summary>Shared one-second tick aligned to wall-clock seconds.</summary>
+/// <summary>Shared one-second tick aligned to wall-clock seconds; it wakes once a second, and only while someone listens.</summary>
 internal static class ClockTicker
 {
     private static DispatcherTimer? _timer;
+    private static int _lastSecond = -1;
 
     public static event EventHandler? Tick;
 
@@ -24,22 +25,39 @@ internal static class ClockTicker
         Tick += handler;
         if (_timer is null)
         {
-            _timer = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(250) };
-            var last = -1;
-            _timer.Tick += (_, _) =>
-            {
-                var second = DateTime.Now.Second;
-                if (second != last && !QuietMode.IsActive)
-                {
-                    last = second;
-                    Tick?.Invoke(null, EventArgs.Empty);
-                }
-            };
+            _timer = new DispatcherTimer(DispatcherPriority.Background) { Interval = UntilNextSecond() };
+            _timer.Tick += (_, _) => OnTimer();
             _timer.Start();
         }
     }
 
-    public static void Unsubscribe(EventHandler handler) => Tick -= handler;
+    public static void Unsubscribe(EventHandler handler)
+    {
+        Tick -= handler;
+        if (Tick is null)
+        {
+            _timer?.Stop();
+            _timer = null;
+        }
+    }
+
+    private static void OnTimer()
+    {
+        var second = DateTime.Now.Second;
+        if (second != _lastSecond && !QuietMode.IsActive)
+        {
+            _lastSecond = second;
+            Tick?.Invoke(null, EventArgs.Empty);
+        }
+
+        if (_timer is not null)
+        {
+            _timer.Interval = UntilNextSecond();
+        }
+    }
+
+    /// <summary>A little past the next full second, because timers may fire some milliseconds early.</summary>
+    private static TimeSpan UntilNextSecond() => TimeSpan.FromMilliseconds(1020 - DateTime.Now.Millisecond);
 }
 
 public sealed partial class ClockWidget : WidgetViewModel
