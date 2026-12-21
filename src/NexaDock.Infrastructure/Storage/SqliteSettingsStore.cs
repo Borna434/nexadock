@@ -9,8 +9,9 @@ using NexaDock.Core.Settings;
 namespace NexaDock.Infrastructure.Storage;
 
 /// <summary>
-/// Stores settings as a JSON document in a small SQLite key/value table. Corrupt databases are moved
-/// aside (never deleted) and replaced with defaults.
+/// Stores settings as a JSON document in a small SQLite key/value table. Only a database SQLite itself
+/// calls damaged is moved aside (never deleted) and replaced; a locked file or a full disk is reported
+/// instead, because the same file also holds notes, to-dos and sign-ins.
 /// </summary>
 public sealed class SqliteSettingsStore : ISettingsStore, IKeyValueStore
 {
@@ -19,9 +20,16 @@ public sealed class SqliteSettingsStore : ISettingsStore, IKeyValueStore
     internal const string SettingsKey = "dock.settings";
     internal const int StorageSchemaVersion = 1;
 
+    /// <summary>Settings that could not be read are kept under this prefix when new ones replace them.</summary>
+    internal const string UnreadableKeyPrefix = "unreadable.";
+
+    private const int SqliteCorrupt = 11;
+    private const int SqliteNotADatabase = 26;
+
     private readonly string _databasePath;
     private readonly ILogger _logger;
     private readonly object _gate = new();
+    private bool _keepStoredSettings;
 
     public SqliteSettingsStore(string databasePath, ILogger<SqliteSettingsStore>? logger = null)
     {
@@ -44,12 +52,13 @@ public sealed class SqliteSettingsStore : ISettingsStore, IKeyValueStore
             string? json;
             try
             {
-                using var connection = Open();
-                EnsureSchema(connection);
-                using var cmd = connection.CreateCommand();
-                cmd.CommandText = "SELECT value FROM settings WHERE key = $key;";
-                cmd.Parameters.AddWithValue("$key", SettingsKey);
-                json = cmd.ExecuteScalar() as string;
+                json = Read(SettingsKey);
+            }
+            catch (SqliteException ex) when (!IsDamaged(ex))
+            {
+                _keepStoredSettings = true;
+                _logger.LogWarning(ex, "Settings database could not be read right now; using defaults.");
+                return new SettingsLoadResult(DockSettings.Default, SettingsLoadStatus.Recovered, $"Database not available: {ex.Message}");
             }
             catch (SqliteException ex)
             {
@@ -66,6 +75,7 @@ public sealed class SqliteSettingsStore : ISettingsStore, IKeyValueStore
             var settings = SettingsSerializer.Deserialize(json);
             if (settings is null)
             {
+                _keepStoredSettings = true;
                 _logger.LogWarning("Stored settings JSON was invalid; using defaults.");
                 return new SettingsLoadResult(DockSettings.Default, SettingsLoadStatus.Recovered, "Stored settings were not valid JSON.");
             }
@@ -86,7 +96,7 @@ public sealed class SqliteSettingsStore : ISettingsStore, IKeyValueStore
             {
                 WriteJson(json);
             }
-            catch (SqliteException ex)
+            catch (SqliteException ex) when (IsDamaged(ex))
             {
                 // A corrupt file blocks writes too: set it aside and retry once on a fresh database.
                 var backup = QuarantineDatabase();
@@ -109,12 +119,7 @@ public sealed class SqliteSettingsStore : ISettingsStore, IKeyValueStore
 
             try
             {
-                using var connection = Open();
-                EnsureSchema(connection);
-                using var cmd = connection.CreateCommand();
-                cmd.CommandText = "SELECT value FROM settings WHERE key = $key;";
-                cmd.Parameters.AddWithValue("$key", DataKeyPrefix + key);
-                return cmd.ExecuteScalar() as string;
+                return Read(DataKeyPrefix + key);
             }
             catch (SqliteException ex)
             {
@@ -136,8 +141,12 @@ public sealed class SqliteSettingsStore : ISettingsStore, IKeyValueStore
 
             try
             {
-                using var connection = Open();
-                EnsureSchema(connection);
+                using var connection = Open(SqliteOpenMode.ReadWrite);
+                if (!HasSchema(connection))
+                {
+                    return result;
+                }
+
                 using var cmd = connection.CreateCommand();
                 cmd.CommandText = "SELECT key, value FROM settings WHERE key LIKE 'data.%';";
                 using var reader = cmd.ExecuteReader();
@@ -162,7 +171,7 @@ public sealed class SqliteSettingsStore : ISettingsStore, IKeyValueStore
         lock (_gate)
         {
             Directory.CreateDirectory(Path.GetDirectoryName(_databasePath)!);
-            using var connection = Open();
+            using var connection = Open(SqliteOpenMode.ReadWriteCreate);
             EnsureSchema(connection);
             using var cmd = connection.CreateCommand();
             if (value is null)
@@ -184,11 +193,46 @@ public sealed class SqliteSettingsStore : ISettingsStore, IKeyValueStore
         }
     }
 
+    private static bool IsDamaged(SqliteException ex) => ex.SqliteErrorCode is SqliteCorrupt or SqliteNotADatabase;
+
+    /// <summary>One value, without writing anything: reading must also work on a full disk.</summary>
+    private string? Read(string fullKey)
+    {
+        // ReadWrite rather than ReadOnly: after a power cut SQLite has to roll back the half-written change.
+        using var connection = Open(SqliteOpenMode.ReadWrite);
+        if (!HasSchema(connection))
+        {
+            return null;
+        }
+
+        using var cmd = connection.CreateCommand();
+        cmd.CommandText = "SELECT value FROM settings WHERE key = $key;";
+        cmd.Parameters.AddWithValue("$key", fullKey);
+        return cmd.ExecuteScalar() as string;
+    }
+
+    private static bool HasSchema(SqliteConnection connection)
+    {
+        using var cmd = connection.CreateCommand();
+        cmd.CommandText = "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'settings';";
+        return cmd.ExecuteScalar() is not null;
+    }
+
     private void WriteJson(string json)
     {
-        using var connection = Open();
+        using var connection = Open(SqliteOpenMode.ReadWriteCreate);
         EnsureSchema(connection);
         using var tx = connection.BeginTransaction();
+        if (_keepStoredSettings)
+        {
+            using var keep = connection.CreateCommand();
+            keep.Transaction = tx;
+            keep.CommandText = "INSERT OR REPLACE INTO settings (key, value, updated_utc) SELECT $copy, value, updated_utc FROM settings WHERE key = $key;";
+            keep.Parameters.AddWithValue("$copy", $"{UnreadableKeyPrefix}{DateTime.UtcNow:yyyyMMddHHmmssfff}");
+            keep.Parameters.AddWithValue("$key", SettingsKey);
+            keep.ExecuteNonQuery();
+        }
+
         using var cmd = connection.CreateCommand();
         cmd.Transaction = tx;
         cmd.CommandText = """
@@ -200,19 +244,28 @@ public sealed class SqliteSettingsStore : ISettingsStore, IKeyValueStore
         cmd.Parameters.AddWithValue("$updated", DateTime.UtcNow.ToString("O", CultureInfo.InvariantCulture));
         cmd.ExecuteNonQuery();
         tx.Commit();
+        _keepStoredSettings = false;
     }
 
-    private SqliteConnection Open()
+    private SqliteConnection Open(SqliteOpenMode mode)
     {
         var builder = new SqliteConnectionStringBuilder
         {
             DataSource = _databasePath,
-            Mode = SqliteOpenMode.ReadWriteCreate,
+            Mode = mode,
             Pooling = false, // release the file handle immediately so recovery can move the file
         };
         var connection = new SqliteConnection(builder.ToString());
-        connection.Open();
-        return connection;
+        try
+        {
+            connection.Open();
+            return connection;
+        }
+        catch
+        {
+            connection.Dispose();
+            throw;
+        }
     }
 
     private static void EnsureSchema(SqliteConnection connection)
@@ -243,7 +296,7 @@ public sealed class SqliteSettingsStore : ISettingsStore, IKeyValueStore
             File.Move(_databasePath, backup);
             return backup;
         }
-        catch (IOException ex)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             _logger.LogError(ex, "Could not move corrupt settings database aside.");
             return null;

@@ -117,6 +117,92 @@ public sealed class SqliteSettingsStoreTests : IDisposable
         Assert.Equal(DockSettings.Default.Size, s.Size);
     }
 
+    [Fact]
+    public void A_write_that_fails_does_not_move_a_healthy_database_aside()
+    {
+        var store = new SqliteSettingsStore(DbPath);
+        store.Save(new DockSettings { Spacing = 14 });
+        store.Set("notes", "keep me");
+
+        // Read-only stands in for a full disk or a locked file: the content is fine, only the write fails.
+        File.SetAttributes(DbPath, FileAttributes.ReadOnly);
+        try
+        {
+            Assert.Throws<SqliteException>(() => store.Save(DockSettings.Default));
+        }
+        finally
+        {
+            File.SetAttributes(DbPath, FileAttributes.Normal);
+        }
+
+        Assert.Empty(Directory.GetFiles(_dir, "settings.db.corrupt-*"));
+        Assert.Equal("keep me", store.Get("notes"));
+        Assert.Equal(14, store.Load().Settings.Spacing);
+    }
+
+    [Fact]
+    public void Reading_never_writes_to_the_database()
+    {
+        var store = new SqliteSettingsStore(DbPath);
+        store.Save(new DockSettings { Spacing = 14 });
+        store.Set("notes", "keep me");
+
+        File.SetAttributes(DbPath, FileAttributes.ReadOnly);
+        try
+        {
+            var loaded = store.Load();
+            Assert.Equal(SettingsLoadStatus.Loaded, loaded.Status);
+            Assert.Equal(14, loaded.Settings.Spacing);
+            Assert.Equal("keep me", store.Get("notes"));
+            Assert.Equal("keep me", store.GetAll()["notes"]);
+        }
+        finally
+        {
+            File.SetAttributes(DbPath, FileAttributes.Normal);
+        }
+    }
+
+    [Fact]
+    public void Settings_that_could_not_be_read_are_kept_when_new_ones_are_saved()
+    {
+        var store = new SqliteSettingsStore(DbPath);
+        store.Save(DockSettings.Default);
+        Execute("UPDATE settings SET value = '{broken' WHERE key = 'dock.settings';");
+
+        Assert.Equal(SettingsLoadStatus.Recovered, store.Load().Status);
+        store.Save(new DockSettings { Spacing = 14 });
+        store.Save(new DockSettings { Spacing = 12 });
+
+        Assert.Equal(1L, Execute("SELECT COUNT(*) FROM settings WHERE key LIKE 'unreadable.%' AND value = '{broken';"));
+        Assert.Equal(12, store.Load().Settings.Spacing);
+        Assert.Empty(store.GetAll()); // not widget data, so not in backups either
+    }
+
+    [Fact]
+    public void A_database_held_by_another_program_at_start_is_not_overwritten_with_defaults()
+    {
+        new SqliteSettingsStore(DbPath).Save(new DockSettings { Spacing = 14 });
+        var store = new SqliteSettingsStore(DbPath);
+
+        using (new FileStream(DbPath, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+        {
+            Assert.Equal(SettingsLoadStatus.Recovered, store.Load().Status);
+        }
+
+        store.Save(DockSettings.Default);
+
+        Assert.Equal(1L, Execute("SELECT COUNT(*) FROM settings WHERE key LIKE 'unreadable.%' AND value LIKE '%\"Spacing\":14%';"));
+    }
+
+    private object? Execute(string sql)
+    {
+        using var connection = new SqliteConnection($"Data Source={DbPath};Pooling=False");
+        connection.Open();
+        using var cmd = connection.CreateCommand();
+        cmd.CommandText = sql;
+        return cmd.ExecuteScalar();
+    }
+
     public void Dispose()
     {
         SqliteConnection.ClearAllPools();
