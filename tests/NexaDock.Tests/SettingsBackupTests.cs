@@ -37,6 +37,30 @@ public class SettingsBackupTests
         Assert.Equal(Now, back.Created);
     }
 
+    [Theory]
+    [InlineData("outlook.refreshToken")]
+    [InlineData("outlook.email")]
+    [InlineData("outlook.clientId")]
+    [InlineData("google.email")]
+    [InlineData("clipboard.history")] // may hold copied passwords
+    public void Sign_ins_and_copied_text_stay_on_this_pc(string key)
+    {
+        var json = SettingsBackup.Create(new DockSettings(), new Dictionary<string, string> { [key] = "secret", ["todos"] = "[]" }, Now);
+        Assert.DoesNotContain("secret", json);
+
+        // A backup made by an older version may still hold them: do not bring them back either.
+        var old = $$"""{"format":"nexadock-backup","version":1,"settings":{},"data":{"{{key}}":"secret","todos":"[]"} }""";
+        Assert.Equal(["todos"], SettingsBackup.Parse(old, new DockSettings()).Data.Keys);
+    }
+
+    [Fact]
+    public void An_odd_date_does_not_block_a_restore()
+    {
+        var json = "{\"format\":\"nexadock-backup\",\"version\":1,\"created\":7,\"settings\":{}}";
+
+        Assert.Equal(DateTimeOffset.MinValue, SettingsBackup.Parse(json, new DockSettings()).Created);
+    }
+
     [Fact]
     public void Machine_specific_values_are_kept_from_this_pc()
     {
@@ -53,6 +77,9 @@ public class SettingsBackupTests
     [InlineData("{\"format\":\"something-else\",\"version\":1}")]
     [InlineData("{\"format\":\"nexadock-backup\",\"version\":99,\"settings\":{}}")]
     [InlineData("{\"format\":\"nexadock-backup\",\"version\":1}")]
+    [InlineData("{\"format\":5,\"version\":1,\"settings\":{}}")]
+    [InlineData("{\"format\":{},\"version\":1,\"settings\":{}}")]
+    [InlineData("{\"format\":\"nexadock-backup\",\"version\":\"one\",\"settings\":{}}")]
     public void Anything_else_is_rejected(string json)
     {
         Assert.Throws<FormatException>(() => SettingsBackup.Parse(json, new DockSettings()));

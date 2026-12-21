@@ -516,9 +516,17 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
             return;
         }
 
-        foreach (var (key, value) in contents.Data)
+        try
         {
-            _store.Set(key, value);
+            foreach (var (key, value) in contents.Data)
+            {
+                _store.Set(key, value);
+            }
+        }
+        catch (System.Data.Common.DbException ex)
+        {
+            BackupMessage = Loc.F("backup.failed", ex.Message);
+            return;
         }
 
         _settings.Update(_ => contents.Settings);

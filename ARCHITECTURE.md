@@ -314,7 +314,7 @@ used to leave an empty glass window.
 ### Backup, restart and updates
 
 - **Backup:** `Core/Settings/SettingsBackup` writes a JSON file with the settings and widget data.
-  - Google sign-ins are left out.
+  - Google and Outlook sign-ins and the clipboard history are left out (`SettingsBackup.IsPrivate`).
   - On restore, machine-specific values (startup, saved taskbar state) are kept from this PC.
   - NexaDock restarts after a restore (`IAppShell.Restart`, which starts `NexaDock.exe --wait-for <pid>`).
 - **Updates:**

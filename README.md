@@ -124,8 +124,8 @@ and can be uninstalled from there like any other app.
 - **Crash reports:** errors are saved locally; Settings › About › **Copy diagnostic report** puts
   the details on the clipboard with links shortened and no sign-ins.
 - **Backup:** Settings › About › **Export settings…** and **Import settings…** save or restore
-  the layout, profiles, pinned apps, look, to-dos, notes and calendar links. Sign-ins are not
-  included.
+  the layout, profiles, pinned apps, look, to-dos, notes and calendar links. Sign-ins and the
+  clipboard history are not included.
 - **Updates:** NexaDock looks for a newer release on GitHub. Pulse tells you when one is out, and
   Settings › About › **Install and restart** updates it after checking the download's SHA-256.
 - **Language:** English or Croatian (Hrvatski), or follow Windows. Switches live everywhere: the
