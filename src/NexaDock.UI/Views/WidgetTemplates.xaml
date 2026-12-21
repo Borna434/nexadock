@@ -1739,7 +1739,7 @@
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
-            <Grid Width="24" Height="28" Background="Transparent" ToolTip="{l:Loc tray.show}">
+            <Grid Width="24" Height="28" Background="Transparent" ToolTip="{l:Loc tray.showHidden}">
                 <TextBlock Text="&#xE70E;" FontFamily="{StaticResource IconFont}" FontSize="11" Foreground="{DynamicResource Bar.Foreground}"
                            HorizontalAlignment="Center" VerticalAlignment="Center" />
             </Grid>

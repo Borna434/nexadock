@@ -372,6 +372,20 @@ public class LocalizationTests
         Assert.True(missing.Count == 0, "Used but not defined: " + string.Join(", ", missing));
     }
 
+    /// <summary>A key written twice compiles, and the later text silently replaces the first one.</summary>
+    [Fact]
+    public void No_key_is_defined_twice()
+    {
+        var source = File.ReadAllText(Path.Combine(FindRepositoryRoot(), "src", "NexaDock.Core", "Localization", "Strings.cs"));
+        var twice = Regex.Matches(source, @"^\s*\[""([a-zA-Z0-9_.]+)""\] = ", RegexOptions.Multiline)
+            .GroupBy(m => m.Groups[1].Value)
+            .Where(g => g.Count() != 2) // once in English, once in Croatian
+            .Select(g => g.Key)
+            .ToList();
+
+        Assert.True(twice.Count == 0, "Not exactly once per language: " + string.Join(", ", twice));
+    }
+
     [Fact]
     public void Lookup_falls_back_to_english_then_key()
     {
