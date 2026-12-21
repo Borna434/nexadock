@@ -36,6 +36,7 @@ public sealed class GoogleCalendarClient : IGoogleCalendarService
     private const string EmailKey = "google.email";
 
     private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(25) };
+    private static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(3);
 
     private readonly IKeyValueStore _store;
     private readonly ILogger<GoogleCalendarClient> _logger;
@@ -144,6 +145,7 @@ public sealed class GoogleCalendarClient : IGoogleCalendarService
     }
 
     /// <summary>Waits for the sign-in page to redirect the browser back to us, then shows a short page.</summary>
+    /// <remarks>Browsers open spare connections that stay silent or drop: each one gets a few seconds, then the next is served.</remarks>
     internal static async Task<Dictionary<string, string>> ReceiveRedirectAsync(IReadOnlyList<TcpListener> listeners, string service, CancellationToken cancellationToken)
     {
         var accepts = listeners.ToDictionary(l => l, l => l.AcceptTcpClientAsync(cancellationToken).AsTask());
@@ -155,7 +157,17 @@ public sealed class GoogleCalendarClient : IGoogleCalendarService
             using var client = await done.ConfigureAwait(false);
             await using var stream = client.GetStream();
             using var reader = new StreamReader(stream, Encoding.ASCII, leaveOpen: true);
-            var requestLine = await reader.ReadLineAsync(cancellationToken).ConfigureAwait(false) ?? string.Empty;
+            using var patience = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            patience.CancelAfter(RequestTimeout);
+            string requestLine;
+            try
+            {
+                requestLine = await reader.ReadLineAsync(patience.Token).ConfigureAwait(false) ?? string.Empty;
+            }
+            catch (Exception ex) when (ex is IOException || (ex is OperationCanceledException && !cancellationToken.IsCancellationRequested))
+            {
+                continue;
+            }
 
             // "GET /?code=...&state=... HTTP/1.1"; browsers may also ask for /favicon.ico.
             var parts = requestLine.Split(' ');
@@ -171,7 +183,14 @@ public sealed class GoogleCalendarClient : IGoogleCalendarService
             var status = isCallback ? "200 OK" : "404 Not Found";
             var bytes = Encoding.UTF8.GetBytes(
                 $"HTTP/1.1 {status}\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {Encoding.UTF8.GetByteCount(body)}\r\nConnection: close\r\n\r\n{body}");
-            await stream.WriteAsync(bytes, cancellationToken).ConfigureAwait(false);
+            try
+            {
+                await stream.WriteAsync(bytes, cancellationToken).ConfigureAwait(false);
+            }
+            catch (IOException)
+            {
+                // The browser closed the page already; the answer it brought still counts.
+            }
 
             if (!isCallback)
             {

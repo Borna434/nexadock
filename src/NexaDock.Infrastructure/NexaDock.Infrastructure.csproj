@@ -12,4 +12,7 @@
   <ItemGroup>
     <ProjectReference Include="..\NexaDock.Core\NexaDock.Core.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="NexaDock.Tests" />
+  </ItemGroup>
 </Project>
