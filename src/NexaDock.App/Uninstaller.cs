@@ -63,6 +63,19 @@ public static class Uninstaller
     /// </summary>
     public static void Run(bool quiet)
     {
+        // The whole program folder is deleted below. A copy started from anywhere else (an unzipped
+        // download, a build) may share its folder with other files, so it never removes anything.
+        if (!UpdateService.IsInstalledCopy)
+        {
+            if (!quiet)
+            {
+                MessageBox.Show(Loc.F("uninstall.notInstalled", InstallDir), Loc.F("uninstall.title", ProductInfo.Name),
+                    MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+
+            return;
+        }
+
         var removeData = false;
         if (!quiet)
         {
