@@ -25,7 +25,7 @@ public static class ClaudeCredentials
         foreach (var dir in ClaudeLogReader.DefaultRoots().Select(p => Path.GetDirectoryName(p)!).Distinct(StringComparer.OrdinalIgnoreCase))
         {
             var path = Path.Combine(dir, ".credentials.json");
-            if (File.Exists(path) && JsonNode.Parse(File.ReadAllText(path))?["claudeAiOauth"] is JsonObject)
+            if (File.Exists(path) && JsonNode.Parse(File.ReadAllText(path)) is JsonObject root && root["claudeAiOauth"] is JsonObject)
             {
                 return path;
             }
@@ -79,9 +79,58 @@ public static class ClaudeCredentials
         }
 
         var json = JsonNode.Parse(await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false))!.AsObject();
-        Apply(oauth, json, DateTimeOffset.UtcNow);
+        return await StoreAsync(path, root, refresh, json, DateTimeOffset.UtcNow, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Puts a token response into the file as it is now, not as it was before the request: Claude Code
+    /// may have written it in between. Returns the access token to use.
+    /// </summary>
+    /// <param name="before">The content read before the request, used only when the file stays unreadable.</param>
+    internal static async Task<string?> StoreAsync(
+        string path, JsonObject before, string usedRefreshToken, JsonObject response, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        var root = await ReadAgainAsync(path, cancellationToken).ConfigureAwait(false) ?? before;
+        if (root["claudeAiOauth"] is not JsonObject oauth)
+        {
+            return (string?)response["access_token"]; // signed out meanwhile: do not sign in again behind the user's back
+        }
+
+        if ((string?)oauth["refreshToken"] != usedRefreshToken)
+        {
+            return (string?)oauth["accessToken"]; // Claude Code signed in or refreshed meanwhile: its tokens are the newer ones
+        }
+
+        Apply(oauth, response, now);
         await WriteAsync(path, root, cancellationToken).ConfigureAwait(false);
         return (string?)oauth["accessToken"];
+    }
+
+    /// <summary>The file's content; an empty object when it is gone, null when it cannot be read even after a few tries.</summary>
+    private static async Task<JsonObject?> ReadAgainAsync(string path, CancellationToken cancellationToken)
+    {
+        for (var attempt = 0; attempt < 5; attempt++)
+        {
+            try
+            {
+                if (JsonNode.Parse(await File.ReadAllTextAsync(path, cancellationToken).ConfigureAwait(false)) is JsonObject root)
+                {
+                    return root;
+                }
+            }
+            catch (FileNotFoundException)
+            {
+                return [];
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+            {
+                // Being written right now: try again in a moment.
+            }
+
+            await Task.Delay(100, cancellationToken).ConfigureAwait(false);
+        }
+
+        return null;
     }
 
     /// <summary>Copies a token response into the stored sign-in (pure, for tests).</summary>

@@ -226,6 +226,36 @@ public class ClaudeLimitsClientTests
 
 public class ClaudeCredentialsTests
 {
+    private static System.Text.Json.Nodes.JsonObject Json(string text) => System.Text.Json.Nodes.JsonNode.Parse(text)!.AsObject();
+
+    /// <summary>The file changes while the refresh request is on its way; made-up tokens, in a temp folder.</summary>
+    [Theory]
+    [InlineData("""{"claudeAiOauth":{"accessToken":"old","refreshToken":"r1"},"mcpOAuth":{"added":1}}""", "new", "\"added\":1", "\"r2\"")]
+    [InlineData("""{"claudeAiOauth":{"accessToken":"theirs","refreshToken":"r9"}}""", "theirs", "\"theirs\"", "\"r9\"")]
+    [InlineData("""{"mcpOAuth":{}}""", "new", "mcpOAuth", "{}")]
+    public async Task Storing_a_refreshed_token_keeps_what_was_written_meanwhile(string meanwhile, string expected, string kept, string alsoKept)
+    {
+        var dir = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "nexadock-tests", Guid.NewGuid().ToString("N"))).FullName;
+        try
+        {
+            var path = Path.Combine(dir, "credentials.json");
+            await File.WriteAllTextAsync(path, meanwhile);
+
+            var token = await ClaudeCredentials.StoreAsync(
+                path, Json("""{"claudeAiOauth":{"accessToken":"old","refreshToken":"r1"}}"""), "r1",
+                Json("""{"access_token":"new","refresh_token":"r2","expires_in":3600}"""), DateTimeOffset.UtcNow, CancellationToken.None);
+
+            Assert.Equal(expected, token);
+            var text = await File.ReadAllTextAsync(path);
+            Assert.Contains(kept, text);
+            Assert.Contains(alsoKept, text);
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
+    }
+
     [Fact]
     public void Refresh_response_updates_tokens_and_keeps_other_fields()
     {
