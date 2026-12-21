@@ -373,10 +373,14 @@ public sealed partial class TodoRowViewModel(TodoItem item, Action<TodoRowViewMo
     public TodoItem ToItem() => new(Id, Text, Done, Created);
 }
 
-/// <summary>To-do list stored locally; the tile shows the next open task and a progress ring.</summary>
+/// <summary>
+/// To-do list stored locally; the tile shows the next open task and a progress ring. Every bar has its
+/// own widget, so each reloads when another one saves; otherwise the last to save would drop the rest.
+/// </summary>
 public sealed partial class TodosWidget : WidgetViewModel
 {
     private const string StoreKey = "todos";
+    private static event Action<TodosWidget>? Saved;
     private readonly IKeyValueStore _store;
 
     public TodosWidget(WidgetPlacement placement, IKeyValueStore store)
@@ -384,6 +388,7 @@ public sealed partial class TodosWidget : WidgetViewModel
     {
         _store = store;
         Load();
+        Saved += OnSaved;
     }
 
     public override bool HasCard => true;
@@ -430,6 +435,7 @@ public sealed partial class TodosWidget : WidgetViewModel
 
     private void Load()
     {
+        Items.Clear();
         try
         {
             var json = _store.Get(StoreKey);
@@ -451,6 +457,21 @@ public sealed partial class TodosWidget : WidgetViewModel
     {
         _store.Set(StoreKey, JsonSerializer.Serialize(Items.Select(i => i.ToItem()).ToList()));
         Summarize();
+        Saved?.Invoke(this);
+    }
+
+    private void OnSaved(TodosWidget source)
+    {
+        if (!ReferenceEquals(source, this) && ReferenceEquals(source._store, _store))
+        {
+            Load();
+        }
+    }
+
+    public override void Dispose()
+    {
+        Saved -= OnSaved;
+        base.Dispose();
     }
 
     private void Summarize()
@@ -606,6 +627,7 @@ public sealed partial class NoteBookModel : ObservableObject
     private readonly string _folder;
     private readonly DispatcherTimer _save;
     private readonly DispatcherTimer _disarm;
+    private bool _unsaved;
 
     public NoteBookModel(IKeyValueStore store, AppDataLocation data)
     {
@@ -627,6 +649,8 @@ public sealed partial class NoteBookModel : ObservableObject
         }
 
         Select(Notes.First(n => n.Id == state.ActiveId));
+        _save.Stop(); // showing the notes is not a change: nothing to write until the user edits one
+        _unsaved = false;
         Notes.CollectionChanged += (_, _) => OnPropertyChanged(nameof(CountText));
     }
 
@@ -772,6 +796,7 @@ public sealed partial class NoteBookModel : ObservableObject
         }
 
         UpdatePreview();
+        _unsaved = true;
         _save.Stop();
         _save.Start();
     }
@@ -788,6 +813,7 @@ public sealed partial class NoteBookModel : ObservableObject
 
         _store.Set(StoreKey, NoteBook.Save(new NoteBookState(Notes.Select(n => n.ToNote()).ToList(), Active.Id)));
         _store.Set(LegacyKey, Notes[0].Text); // older versions (and a downgrade) still see the first note
+        _unsaved = false;
     }
 
     private static void TryDelete(string path)
@@ -813,10 +839,14 @@ public sealed partial class NoteBookModel : ObservableObject
         UpdatePreview();
     }
 
+    /// <summary>Writes a waiting change. Without one the stored notes stay as they are: a restored backup may be newer.</summary>
     public void Flush()
     {
         IsDeleteArmed = false;
-        SaveNow();
+        if (_unsaved)
+        {
+            SaveNow();
+        }
     }
 }
 

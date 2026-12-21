@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <IsPackable>false</IsPackable>
     <IsTestProject>true</IsTestProject>
@@ -16,5 +16,6 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\NexaDock.Core\NexaDock.Core.csproj" />
     <ProjectReference Include="..\..\src\NexaDock.Infrastructure\NexaDock.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\NexaDock.UI\NexaDock.UI.csproj" />
   </ItemGroup>
 </Project>
