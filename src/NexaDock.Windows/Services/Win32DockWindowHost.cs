@@ -21,7 +21,6 @@ public sealed class Win32DockWindowHost : IDockWindowHost, IDisposable
 {
     private readonly ILogger<Win32DockWindowHost> _logger;
     private readonly DispatcherTimer _debounce;
-    private readonly List<HwndSource> _sources = new();
     private readonly uint _appBarMessage = RegisterWindowMessage("NexaDock.AppBar");
 
     /// <summary>Sent when Explorer (re)starts: its app bar list is new, so ours must be sent again.</summary>
@@ -57,7 +56,6 @@ public sealed class Win32DockWindowHost : IDockWindowHost, IDisposable
         if (HwndSource.FromHwnd(hwnd) is { } source)
         {
             source.AddHook(isMainBar ? MainWndProc : PopupWndProc);
-            _sources.Add(source);
         }
 
         // Draw the frame as active from the start (the window is never actually activated).

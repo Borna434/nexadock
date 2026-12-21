@@ -171,10 +171,6 @@ public sealed partial class DockViewModel : ObservableObject, IDisposable
     public void RemoveWidget(WidgetViewModel widget) =>
         _settings.Update(s => BarLayouts.With(s, Target.Display, Layout(s).Where(w => w.Id != widget.InstanceId).ToList()));
 
-    /// <summary>Puts the widgets in their logical places around the centred apps.</summary>
-    public void ArrangeWidgets() =>
-        _settings.Update(s => BarLayouts.With(s, Target.Display, WidgetArranger.Arrange(Layout(s))));
-
     public void MoveWidget(WidgetViewModel widget, int newIndex)
     {
         _settings.Update(s =>

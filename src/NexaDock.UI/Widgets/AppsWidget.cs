@@ -271,16 +271,10 @@ public sealed partial class AppsWidget : WidgetViewModel
     private void OpenStart() => _shell.OpenStartMenu();
 
     /// <summary>
-    /// Pins files dropped on the bar (desktop shortcuts, .exe, .url, folders). They go before
-    /// <paramref name="before"/> when it is a pinned app, else after the other pinned apps.
-    /// Paths already pinned are skipped. Returns how many were pinned.
-    /// </summary>
-    public int PinFiles(IEnumerable<string> paths, AppItemViewModel? before = null) =>
-        PinTargets(paths.Select(p => new DroppedApp(p, null)), before);
-
-    /// <summary>
-    /// Pins dropped files and Start entries ("shell:AppsFolder\…", dragged from Start). Same rules
-    /// as <see cref="PinFiles"/>.
+    /// Pins files dropped on the bar (desktop shortcuts, .exe, .url, folders) and Start entries
+    /// ("shell:AppsFolder\…", dragged from Start). They go before <paramref name="before"/> when it
+    /// is a pinned app, else after the other pinned apps. Targets already pinned are skipped.
+    /// Returns how many were pinned.
     /// </summary>
     public int PinTargets(IEnumerable<DroppedApp> drops, AppItemViewModel? before = null)
     {
