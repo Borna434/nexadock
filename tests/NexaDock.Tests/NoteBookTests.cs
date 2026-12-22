@@ -42,6 +42,7 @@ public class NoteBookTests
     [Fact]
     public void Broken_json_falls_back_to_one_note_and_new_notes_pick_unused_colours()
     {
+        Assert.Equal("kept", Assert.Single(NoteBook.Load("""{"notes":[null,{"id":"a","text":"kept"}]}""", null).Notes).Text);
         var state = NoteBook.Load("{not json", null);
         Assert.Single(state.Notes);
 

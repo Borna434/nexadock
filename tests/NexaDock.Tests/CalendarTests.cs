@@ -103,6 +103,21 @@ public class CalendarTests
     }
 
     [Theory]
+    [InlineData("DTSTART;VALUE=DATE", "DTEND;VALUE=DATE", "yyyyMMdd")]
+    [InlineData("DTSTART", "DTEND", "yyyyMMdd'T'HHmmss'Z'")]
+    public void A_trip_that_began_days_ago_is_still_shown(string startName, string endName, string format)
+    {
+        var inv = System.Globalization.CultureInfo.InvariantCulture;
+        var ics = string.Join("\r\n",
+            "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//test//EN", "BEGIN:VEVENT", "UID:trip", "SUMMARY:Trip",
+            $"{startName}:{From.UtcDateTime.AddDays(-5).ToString(format, inv)}",
+            $"{endName}:{From.UtcDateTime.AddDays(3).ToString(format, inv)}",
+            "END:VEVENT", "END:VCALENDAR", string.Empty);
+
+        Assert.Single(IcsCalendarSource.Parse(ics, From, To), e => e.Title == "Trip");
+    }
+
+    [Theory]
     [InlineData("https://calendar.google.com/calendar/ical/x%40gmail.com/private-abc/basic.ics", true)]
     [InlineData("webcal://example.com/cal.ics", true)]
     [InlineData("  https://example.com/a.ics  ", true)]

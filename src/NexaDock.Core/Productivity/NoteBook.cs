@@ -38,7 +38,7 @@ public static class NoteBook
             {
                 var stored = JsonSerializer.Deserialize<Stored>(json, Json);
                 notes = stored?.Notes?
-                    .Where(n => !string.IsNullOrWhiteSpace(n.Id))
+                    .Where(n => !string.IsNullOrWhiteSpace(n?.Id))
                     .Select(n => new StickyNote(n.Id!, Math.Clamp(n.Color, 0, ColorCount - 1), n.Text ?? string.Empty,
                         (n.Images ?? []).Where(IsSafeFileName).ToList()))
                     .Take(MaxNotes)
