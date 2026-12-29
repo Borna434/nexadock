@@ -7,7 +7,7 @@ apps, and live widgets in one glass strip, optionally replacing the Windows task
 
 ![NexaDock bar in Croatian with Phase 3 widgets](docs/images/bar-phase3-hr.jpg)
 
-> **Status:** 0.10, on the way to 1.0. A real taskbar replacement: apps centred like Windows 11,
+> **Status:** 0.11, on the way to 1.0. A real taskbar replacement: apps centred like Windows 11,
 > notification icons, a bar on every display, Google and Outlook calendars, liquid glass, search
 > (Alt+Space), clipboard history (Win+Alt+V), backup, crash reports and automatic updates.
 > New here? Read the **[user guide](docs/USER-GUIDE.md)** ([hrvatski](docs/VODIC.md)).
@@ -18,13 +18,17 @@ apps, and live widgets in one glass strip, optionally replacing the Windows task
 
 1. Install the [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0) (x64).
 2. Download `NexaDock-win-x64.zip` from the
-   [latest release](https://github.com/Borna434/nexadock/releases/latest), unzip it to
-   `%LOCALAPPDATA%\Programs\NexaDock` and start `NexaDock.exe`.
+   [latest release](https://github.com/Borna434/nexadock/releases/latest), right-click it ›
+   **Extract All…** and start `NexaDock.exe` from the extracted folder.
 3. NexaDock is not code-signed, so SmartScreen may say the publisher is unknown: **More info ›
    Run anyway**.
+4. Answer **Yes** when NexaDock offers to install itself. It copies itself to
+   `%LOCALAPPDATA%\Programs\NexaDock`, adds a Start menu shortcut and starts from there. You can then
+   delete the download.
 
 It then updates itself (Settings › About), appears in Windows Settings › **Apps › Installed apps**,
-and can be uninstalled from there like any other app.
+and can be uninstalled from there like any other app. With **No** it runs from the extracted folder,
+without updates, and does not ask again for that version in that folder.
 
 ## What it does
 
@@ -53,7 +57,7 @@ and can be uninstalled from there like any other app.
   | Now Playing | Cover art, title, play/pause | Large art, progress, previous/play/next |
   | Control Center | Network, sound, battery or power | Each icon opens its own panel: Wi-Fi networks and connections, output device and app mixer, battery and power mode; scroll for volume; the gear opens Quick Settings, the bell notifications |
   | Show Desktop | — | Hides or restores all windows |
-  | Shut Down | Faint power icon at the left end | — (one click shuts the computer down) |
+  | Shut Down | Faint power icon at the left end | "Shut down the computer?" (Settings › Position & behavior can turn the question off) |
   | Flexible Space | — | Pushes the following widgets to the far end of the bar |
   | **Pulse** | Appears only when something needs you | All alerts, with Dismiss |
   | **Focus** | Pomodoro ring, time left, start/pause | Big ring, skip, reset, focus and break length |
@@ -115,6 +119,11 @@ and can be uninstalled from there like any other app.
     the glass edge.
   - It reads a thin screen strip only while the bar is visible, and only redraws when that strip
     changes (about 0.2 % CPU).
+- **Readable text:** text and icons adapt to what is behind the bar. Liquid Glass changes to dark text
+  over a white window; the coloured styles get a little denser there; icons in the wallpaper's colour
+  get lighter or darker until they stand out.
+  - When windows move or change, and every 3 seconds at most otherwise, NexaDock reads one
+    row of pixels of its own glass. It keeps only 16 average colours, in memory.
 - **Painted glass:** when the Windows blur is off (or a graphics driver drops it), NexaDock paints
   the wallpaper behind the bar, blurred, under its tint. It is captured once per move or wallpaper
   change, so it costs nothing while idle.
@@ -202,7 +211,9 @@ powershell -ExecutionPolicy Bypass -File tools\uninstall.ps1
 
 ### Releases and updates
 
-`tools\package.ps1` builds `dist\NexaDock-win-x64.zip` and `dist\NexaDock-win-x64.zip.sha256`:
+`tools\package.ps1` builds `dist\NexaDock-win-x64.zip` and `dist\NexaDock-win-x64.zip.sha256`. The zip
+holds `NexaDock.files.txt`, the list of files the app copies when it installs itself; builds without
+it never offer that:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File tools\package.ps1
@@ -316,6 +327,8 @@ No client secret is needed; NexaDock uses PKCE.
   - Pulse alerts for battery and disk: there is no battery here and the disk is not full. The rules
     are unit-tested.
 
+- **App and notification icons** keep the colours their apps gave them, so a white icon can still be
+  hard to see while the glass is light.
 - **Native corners:** with the native blur, the bar uses the DWM corner radius (~8 px). The fully
   rounded pill shape exists only in the painted glass.
 - **Painted glass** shows the wallpaper, not the windows behind the bar (Windows offers no way to

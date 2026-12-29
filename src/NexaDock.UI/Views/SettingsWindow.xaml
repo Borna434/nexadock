@@ -590,6 +590,20 @@
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
                                 <StackPanel>
+                                    <TextBlock Text="{l:Loc behavior.shutdown}" Style="{StaticResource Label}" />
+                                    <TextBlock Text="{l:Loc behavior.shutdownHint}" Style="{StaticResource Hint}" TextWrapping="Wrap" />
+                                </StackPanel>
+                                <CheckBox Grid.Column="1" Style="{StaticResource Toggle}" IsChecked="{Binding ConfirmShutDown}" AutomationProperties.Name="{l:Loc behavior.shutdown}" />
+                            </Grid>
+                        </Border>
+
+                        <Border Style="{StaticResource Card}">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel>
                                     <TextBlock Text="{l:Loc behavior.startup}" Style="{StaticResource Label}" />
                                     <TextBlock Text="{l:Loc behavior.startupHint}" Style="{StaticResource Hint}" />
                                 </StackPanel>

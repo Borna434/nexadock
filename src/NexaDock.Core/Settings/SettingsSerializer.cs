@@ -70,6 +70,7 @@ public static class SettingsSerializer
                 ReplaceTaskbar = ReadBool(root, nameof(DockSettings.ReplaceTaskbar)) ?? d.ReplaceTaskbar,
                 HideInFullscreen = ReadBool(root, nameof(DockSettings.HideInFullscreen)) ?? d.HideInFullscreen,
                 LaunchAtStartup = ReadBool(root, nameof(DockSettings.LaunchAtStartup)) ?? d.LaunchAtStartup,
+                ConfirmShutDown = ReadBool(root, nameof(DockSettings.ConfirmShutDown)) ?? d.ConfirmShutDown,
                 TaskbarStateBeforeReplace = ReadInt(root, nameof(DockSettings.TaskbarStateBeforeReplace)),
                 WeatherCity = ReadString(root, nameof(DockSettings.WeatherCity)) ?? d.WeatherCity,
                 Language = ReadEnum(root, nameof(DockSettings.Language), d.Language),

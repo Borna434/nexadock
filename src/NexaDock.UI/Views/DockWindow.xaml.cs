@@ -38,6 +38,7 @@ public partial class DockWindow : Window
     private readonly NexaDock.UI.Services.TrayIconHost _trayHost;
     private readonly BarTarget _target;
     private readonly IScreenStripCapture _stripCapture;
+    private readonly IScreenStripCapture _behindCapture;
     private readonly DispatcherTimer _refractionTimer;
     private System.Windows.Media.Imaging.WriteableBitmap? _refractionBitmap;
     private byte[] _refractionPixels = [];
@@ -74,6 +75,8 @@ public partial class DockWindow : Window
     private readonly DispatcherTimer _wallpaperDelay;
     private readonly DispatcherTimer _wallpaperRefresh;
     private int _wallpaperGeneration;
+    private readonly DispatcherTimer _behindDelay;
+    private byte[] _behindPixels = [];
 
     private enum GestureMode
     {
@@ -95,6 +98,7 @@ public partial class DockWindow : Window
         NexaDock.UI.Services.TrayIconHost trayHost,
         BarTarget target,
         IScreenStripCapture stripCapture,
+        IScreenStripCapture behindCapture,
         NexaDock.UI.Services.GlassGuard glassGuard,
         IDesktopCapture desktopCapture,
         ILogger<DockWindow> logger)
@@ -109,7 +113,14 @@ public partial class DockWindow : Window
         };
         _wallpaperRefresh = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMinutes(5) };
         _wallpaperRefresh.Tick += (_, _) => QueueWallpaper(); // slideshow wallpapers change without telling anyone
+        _behindDelay = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(350) };
+        _behindDelay.Tick += (_, _) =>
+        {
+            _behindDelay.Stop();
+            LookBehind();
+        };
         _stripCapture = stripCapture;
+        _behindCapture = behindCapture;
         _refractionTimer = new DispatcherTimer(DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(100) };
         _refractionTimer.Tick += (_, _) => UpdateRefraction();
         _target = target;
@@ -197,7 +208,11 @@ public partial class DockWindow : Window
 
     private void OnPlacementInvalidated(object? sender, EventArgs e) => Reposition();
 
-    private void OnWindowsChanged(object? sender, EventArgs e) => UpdateFullscreenState();
+    private void OnWindowsChanged(object? sender, EventArgs e)
+    {
+        UpdateFullscreenState();
+        QueueLookBehind();
+    }
 
     /// <summary>True while the user chose "Hide bar" (full-screen logic will not bring it back).</summary>
     public bool UserHidden { get; set; }
@@ -216,7 +231,7 @@ public partial class DockWindow : Window
                 target.BackgroundColor = Colors.Transparent;
             }
 
-            _lastDark = _viewModel.IsDarkTheme;
+            _lastDark = _viewModel.Brushes?.IsDark ?? true;
             if (!_backdrop.TryApply(_hwnd, new BackdropOptions(_lastDark, Steady: true)))
             {
                 _logger.LogWarning("Native backdrop unavailable at runtime; using painted surface.");
@@ -261,8 +276,10 @@ public partial class DockWindow : Window
         _refractionTimer.Stop();
         _wallpaperDelay.Stop();
         _wallpaperRefresh.Stop();
+        _behindDelay.Stop();
         Microsoft.Win32.SystemEvents.UserPreferenceChanged -= OnUserPreferenceChanged;
         (_stripCapture as IDisposable)?.Dispose();
+        (_behindCapture as IDisposable)?.Dispose();
         _host.PlacementInvalidated -= OnPlacementInvalidated;
         _tracker.Changed -= OnWindowsChanged;
         _tracker.ForegroundMoved -= OnWindowsChanged;
@@ -295,7 +312,8 @@ public partial class DockWindow : Window
         ThemeResources.Apply(_preview.Resources, _viewModel.CardBrushes, _viewModel.Metrics, _viewModel.Spacing);
         _card.ApplyChrome(_viewModel.IsDarkTheme, _viewModel.ReducedMotion);
         var light = _viewModel.Brushes.LightColor;
-        PointerLightInner.Color = GlassBrushes.WithAlpha(light, _viewModel.IsDarkTheme ? 0.07 : 0.22);
+        var dark = _viewModel.Brushes.IsDark;
+        PointerLightInner.Color = GlassBrushes.WithAlpha(light, dark ? 0.07 : 0.22);
         PointerLightOuter.Color = GlassBrushes.WithAlpha(light, 0);
         ClipPointerLight();
         _preview.ApplyChrome(_viewModel.IsDarkTheme);
@@ -306,9 +324,9 @@ public partial class DockWindow : Window
             _backdrop.SetRoundedCorners(_hwnd, !_viewModel.IsFlush);
         }
 
-        if (_hwnd != IntPtr.Zero && _viewModel.Backdrop == BackdropKind.NativeAcrylic && _lastDark != _viewModel.IsDarkTheme)
+        if (_hwnd != IntPtr.Zero && _viewModel.Backdrop == BackdropKind.NativeAcrylic && _lastDark != dark)
         {
-            _lastDark = _viewModel.IsDarkTheme;
+            _lastDark = dark;
             _backdrop.SetDarkMode(_hwnd, _lastDark);
         }
     }
@@ -358,6 +376,7 @@ public partial class DockWindow : Window
         var top = settings.Edge == DockEdge.Top;
         ConfigureRefraction(settings, top);
         QueueWallpaper();
+        QueueLookBehind();
         Resources["DockToolTipPlacement"] = top ? PlacementMode.Bottom : PlacementMode.Top;
         Resources["DockToolTipOffset"] = top ? 8.0 : -8.0;
         UpdateFullscreenState();
@@ -1274,11 +1293,13 @@ public partial class DockWindow : Window
         _ = Task.Run(() =>
         {
             DesktopSample? sample = null;
+            IReadOnlyList<NexaDock.Core.Theming.Rgb> behind = [];
             try
             {
                 sample = capture.Capture(region, WallpaperScale);
                 if (sample is not null)
                 {
+                    behind = NexaDock.Core.Theming.GlassContrast.Pieces(sample.Bgra, sample.Width, sample.Height);
                     var radius = Math.Max(2, sample.Height / 3);
                     NexaDock.Core.Theming.BoxBlur.Apply(sample.Bgra, sample.Width, sample.Height, radius);
                 }
@@ -1306,8 +1327,49 @@ public partial class DockWindow : Window
                 bitmap.Freeze();
                 WallpaperBrush.ImageSource = bitmap;
                 Wallpaper.Visibility = Visibility.Visible;
+                _viewModel.SetBehind(behind); // painted glass shows the wallpaper, whatever window is there
             }, DispatcherPriority.Background);
         });
+    }
+
+    // ---- Readable text ------------------------------------------------------------------------------
+
+    /// <summary>Middle of the row that is read, in DIPs from the top: below the edge light, above every tile.</summary>
+    private const double BareGlass = 3.5;
+
+    /// <summary>Waits until windows have settled, so the text does not change colour while one is dragged past.</summary>
+    private void QueueLookBehind()
+    {
+        if (_viewModel.Backdrop == BackdropKind.NativeAcrylic && _hwnd != IntPtr.Zero)
+        {
+            _behindDelay.Stop();
+            _behindDelay.Start();
+        }
+    }
+
+    /// <summary>
+    /// Reads one row of the bar's own bare glass from the screen, works out what shines through it and
+    /// lets text and icons adapt. Windows cannot leave the bar out of a capture, but its tint is known.
+    /// Only the average colours are kept, in memory.
+    /// </summary>
+    private void LookBehind()
+    {
+        if (!IsVisible || QuietMode.IsActive || _bounds.Width <= 0 || _bounds.Height <= 0 || IsMouseOver || _gesture == GestureMode.BarDrag)
+        {
+            return;
+        }
+
+        var size = _bounds.Width * 4;
+        if (_behindPixels.Length != size)
+        {
+            _behindPixels = new byte[size];
+        }
+
+        var row = new PixelRect(_bounds.X, _bounds.Y + (int)(BareGlass * (_monitor?.DpiScale ?? 1)), _bounds.Width, 1);
+        if (_behindCapture.Capture(row, _behindPixels))
+        {
+            _viewModel.SetShown(NexaDock.Core.Theming.GlassContrast.Pieces(_behindPixels, row.Width, row.Height), BareGlass / _viewModel.Metrics.Height);
+        }
     }
 
     // ---- Liquid refraction --------------------------------------------------------------------------

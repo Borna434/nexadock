@@ -296,6 +296,9 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
     partial void OnAccentFromWallpaperChanged(bool value) => Apply(s => s with { AccentFromWallpaper = value });
     [ObservableProperty] private bool _clipboardHistory;
     [ObservableProperty] private bool _clipboardHotkey;
+    [ObservableProperty] private bool _confirmShutDown;
+
+    partial void OnConfirmShutDownChanged(bool value) => Apply(s => s with { ConfirmShutDown = value });
 
     partial void OnClipboardHistoryChanged(bool value) => Apply(s => s with { ClipboardHistory = value });
 
@@ -802,6 +805,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
             Use24HourClock = s.Use24HourClock;
             ReplaceTaskbar = s.ReplaceTaskbar;
             HideInFullscreen = s.HideInFullscreen;
+            ConfirmShutDown = s.ConfirmShutDown;
             ShowOnAllDisplays = s.ShowOnAllDisplays;
             LaunchAtStartup = s.LaunchAtStartup;
             PulseEnabled = s.PulseEnabled;

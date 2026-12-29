@@ -103,6 +103,13 @@ public partial class App : Application
             return;
         }
 
+        // An unzipped download offers to install itself, before it creates any settings.
+        if (Installer.Offer(e.Args))
+        {
+            Shutdown(0);
+            return;
+        }
+
         var builder = Host.CreateApplicationBuilder(e.Args);
         builder.Logging.ClearProviders();
         builder.Logging.AddDebug();

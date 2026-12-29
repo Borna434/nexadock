@@ -96,14 +96,30 @@ public sealed class ShowDesktopWidget(WidgetPlacement placement, IShellCommands 
     public override void OnClick() => shell.ToggleDesktop();
 }
 
-/// <summary>A faint power glyph without a plate; one click shuts the computer down.</summary>
-public sealed class PowerWidget(WidgetPlacement placement, IShellCommands shell) : WidgetViewModel(placement)
+/// <summary>A faint power glyph without a plate; shuts the computer down, by default after asking in a card.</summary>
+public sealed partial class PowerWidget(WidgetPlacement placement, IShellCommands shell) : WidgetViewModel(placement)
 {
     public string Glyph { get; } = WidgetCatalog.Glyph(0xE7E8);
 
     public override bool HasPlate => false;
 
+    private bool _asks = true;
+
+    public override bool HasCard => _asks;
+
+    public override void ApplySettings(DockSettings settings) => _asks = settings.ConfirmShutDown;
+
     public override void OnClick() => shell.ShutDown();
+
+    [RelayCommand]
+    private void Confirm()
+    {
+        RequestCloseCard();
+        shell.ShutDown();
+    }
+
+    [RelayCommand]
+    private void Cancel() => RequestCloseCard();
 }
 
 public sealed class SpacerWidget(WidgetPlacement placement) : WidgetViewModel(placement)

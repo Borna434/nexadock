@@ -8,11 +8,18 @@ A short tour for everyday use. [Hrvatska verzija](VODIC.md).
    you don't have it.
 2. Download `NexaDock-win-x64.zip` from the
    [latest release](https://github.com/Borna434/nexadock/releases/latest).
-3. Unzip it to `%LOCALAPPDATA%\Programs\NexaDock` and start `NexaDock.exe`.
-   (Or, from a copy of the source: `powershell -ExecutionPolicy Bypass -File tools\install.ps1`.)
+3. Right-click the downloaded file › **Extract All…**, then start `NexaDock.exe` from the extracted
+   folder. Starting it inside the zip, without extracting, does not work.
+4. NexaDock asks whether to install itself. Choose **Yes**: it gets a Start menu shortcut, starts, and
+   keeps itself up to date from then on. You can delete the downloaded files afterwards.
+   With **No** it runs from the extracted folder, without updates.
 
-Windows SmartScreen may warn that the publisher is unknown, because NexaDock is not code-signed.
-Choose **More info › Run anyway**.
+(From a copy of the source: `powershell -ExecutionPolicy Bypass -File tools\install.ps1`.)
+
+**"Windows protected your PC"?** NexaDock has no paid code-signing certificate, so Windows does not
+know its publisher and SmartScreen may warn, perhaps once more after installing. If you downloaded it
+from the link above, choose **More info › Run anyway**. On a PC with **Smart App Control** switched on,
+Windows may block NexaDock without offering that choice.
 
 On the first start a **welcome** window asks for your language, the bar's edge and size, whether to
 replace the Windows taskbar and whether to start with Windows. You can change all of it later.
@@ -56,6 +63,12 @@ Events show in the Clock card, in the Up Next widget and as a Pulse before meeti
 
 Settings › **Appearance**: style (Liquid Glass, Onyx, Pearl, Midnight, Aurora), size, opacity,
 spacing, edge gap and reduced motion.
+
+Text and icons adapt to what is behind the bar: over a white window, Liquid Glass changes to dark text
+a moment after the window stops moving. Each display's bar follows its own background.
+
+The power button at the left end asks before it shuts the computer down. Settings › **Position &
+behavior** › **Ask before shutting down** turns the question off.
 
 Without the Windows blur (turned off, or a graphics driver that drops it) NexaDock paints its own
 glass: your wallpaper, blurred, under the tint.

@@ -32,6 +32,18 @@ public sealed class GlassBrushes
     public required Brush SecondaryForeground { get; init; }
     public required Brush Accent { get; init; }
     public required Color AccentColor { get; init; }
+
+    /// <summary>Text and glyphs on an accent-coloured fill: white or near-black.</summary>
+    public required Brush OnAccent { get; init; }
+
+    // Meaning colours, kept readable like the accent.
+    public required Brush Good { get; init; }
+    public required Brush Warning { get; init; }
+    public required Brush Alert { get; init; }
+    public required Brush Charging { get; init; }
+
+    /// <summary>Outline that keeps white clouds visible on light glass; nothing on dark glass.</summary>
+    public required Brush IconOutline { get; init; }
     public required Brush TileFill { get; init; }
     public required Brush TileRim { get; init; }
     public required Brush TileHover { get; init; }
@@ -40,11 +52,12 @@ public sealed class GlassBrushes
     public required Brush Track { get; init; }
     public required Color ShadowColor { get; init; }
 
-    public static GlassBrushes Create(ThemePalette palette, double opacity, BackdropKind backdrop)
+    /// <param name="behind">What lies behind the glass, for colours that must stay readable on it.</param>
+    public static GlassBrushes Create(ThemePalette palette, double opacity, BackdropKind backdrop, IReadOnlyList<Rgb>? behind = null)
     {
-        // Without blur behind it, the surface needs more body to keep text legible.
-        var baseAlpha = Math.Clamp(opacity * palette.TintStrength, 0.05, 0.97);
-        var tintAlpha = backdrop == BackdropKind.NativeAcrylic ? baseAlpha : 0.55 + baseAlpha * 0.4;
+        var tintAlpha = GlassContrast.TintAlpha(palette, opacity, backdrop == BackdropKind.NativeAcrylic);
+        Brush Readable(string colour) =>
+            Freeze(new SolidColorBrush(Parse(GlassContrast.Readable(colour, palette, tintAlpha, behind ?? GlassContrast.UnknownBehind))));
         var top = Parse(palette.TintTop);
         var bottom = Parse(palette.TintBottom);
         var highlight = Parse(palette.Highlight);
@@ -52,7 +65,7 @@ public sealed class GlassBrushes
         var glow = Parse(palette.Glow);
         var accent = Parse(palette.Accent);
         var dark = palette.IsDark;
-        var tile = palette.TileStrength;
+        var tile = GlassContrast.Tile(palette);
 
         var tint = new LinearGradientBrush
         {
@@ -67,7 +80,7 @@ public sealed class GlassBrushes
 
         // Light caught on curved glass: brightest at the top edge, fading smoothly over the whole
         // height. No horizon: a hard stop part-way down reads as a separate band on the bar.
-        var sheenStrength = dark ? 0.10 : 0.35;
+        var sheenStrength = GlassContrast.Sheen(dark);
         var sheen = new LinearGradientBrush
         {
             StartPoint = new Point(0, 0),
@@ -112,8 +125,8 @@ public sealed class GlassBrushes
             EndPoint = new Point(0, 1),
             GradientStops =
             {
-                new GradientStop(WithAlpha(highlight, (dark ? 0.13 : 0.62) * tile), 0),
-                new GradientStop(WithAlpha(highlight, (dark ? 0.06 : 0.38) * tile), 1),
+                new GradientStop(WithAlpha(highlight, tile.Top), 0),
+                new GradientStop(WithAlpha(highlight, tile.Bottom), 1),
             },
         };
 
@@ -186,6 +199,12 @@ public sealed class GlassBrushes
             SecondaryForeground = Freeze(new SolidColorBrush(Parse(palette.SecondaryForeground))),
             Accent = Freeze(new SolidColorBrush(accent)),
             AccentColor = accent,
+            OnAccent = Freeze(new SolidColorBrush(Parse(GlassContrast.On(palette.Accent)))),
+            Good = Readable("#5EE6C8"),
+            Warning = Readable("#FFD166"),
+            Alert = Readable("#FF6B6F"),
+            Charging = Readable("#7CD992"),
+            IconOutline = Freeze(new SolidColorBrush(WithAlpha(fg, dark ? 0 : 0.55))),
             TileFill = Freeze(tileFill),
             TileRim = Freeze(tileRim),
             TileHover = Freeze(new SolidColorBrush(WithAlpha(hoverBase, dark ? 0.20 : 0.10))),
@@ -220,6 +239,12 @@ public static class ThemeResources
         target["Bar.Secondary"] = b.SecondaryForeground;
         target["Bar.Accent"] = b.Accent;
         target["Bar.AccentColor"] = b.AccentColor;
+        target["Bar.OnAccent"] = b.OnAccent;
+        target["Bar.Good"] = b.Good;
+        target["Bar.Warning"] = b.Warning;
+        target["Bar.Alert"] = b.Alert;
+        target["Bar.Charging"] = b.Charging;
+        target["Bar.IconOutline"] = b.IconOutline;
         target["Bar.TileFill"] = b.TileFill;
         target["Bar.TileRim"] = b.TileRim;
         target["Bar.TileHover"] = b.TileHover;

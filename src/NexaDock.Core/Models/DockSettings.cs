@@ -157,6 +157,9 @@ public sealed record DockSettings
 
     public bool LaunchAtStartup { get; init; }
 
+    /// <summary>The Shut Down widget asks before it shuts the computer down.</summary>
+    public bool ConfirmShutDown { get; init; } = true;
+
     /// <summary>
     /// Taskbar auto-hide state captured before NexaDock replaced the taskbar, so it can be restored
     /// even after a crash. <c>null</c> when NexaDock has not changed the taskbar.
@@ -234,6 +237,7 @@ public sealed record DockSettings
         && ReplaceTaskbar == other.ReplaceTaskbar
         && HideInFullscreen == other.HideInFullscreen
         && LaunchAtStartup == other.LaunchAtStartup
+        && ConfirmShutDown == other.ConfirmShutDown
         && TaskbarStateBeforeReplace == other.TaskbarStateBeforeReplace
         && PulseEnabled == other.PulseEnabled
         && string.Equals(WeatherCity, other.WeatherCity, StringComparison.Ordinal)

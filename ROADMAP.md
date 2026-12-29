@@ -91,5 +91,8 @@
 - [x] **Installed apps entry:** NexaDock appears in Windows Settings › Apps and uninstalls from there
 - [x] **Painted glass** shows the blurred wallpaper when the Windows blur is off
 - [x] README install section and a short user guide (English and Croatian)
+- [x] **Simple first install:** an unzipped download offers to install itself, with a Start menu shortcut
+- [x] **Readable text:** text and icons adapt to what is behind the bar and to the wallpaper's colour
+- [x] The Shut Down button asks first (can be turned off)
 - [ ] Live Outlook sign-in test with a real Microsoft account
 - MSIX package and signed releases (needs a paid code-signing certificate; not planned for now)

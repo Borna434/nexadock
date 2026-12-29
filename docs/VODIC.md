@@ -8,10 +8,16 @@ Kratki obilazak za svakodnevno korištenje. [English version](USER-GUIDE.md).
    ako ga nemaš.
 2. Preuzmi `NexaDock-win-x64.zip` s
    [najnovijeg izdanja](https://github.com/Borna434/nexadock/releases/latest).
-3. Raspakiraj ga u `%LOCALAPPDATA%\Programs\NexaDock` i pokreni `NexaDock.exe`.
+3. Desni klik na preuzetu datoteku › **Izdvoji sve…**, pa pokreni `NexaDock.exe` iz raspakirane
+   mape. Pokretanje iz same zip datoteke, bez raspakiravanja, ne radi.
+4. NexaDock pita želiš li ga instalirati. Odaberi **Da**: dobije prečac u izborniku Start, pokrene se
+   i dalje se sam ažurira. Preuzete datoteke nakon toga možeš obrisati.
+   Ako odabereš **Ne**, radi iz raspakirane mape, bez ažuriranja.
 
-Windows SmartScreen može upozoriti da je izdavač nepoznat jer NexaDock nije digitalno potpisan.
-Odaberi **Više informacija › Svejedno pokreni**.
+**„Windows je zaštitio vaše računalo“?** NexaDock nema plaćeni certifikat za digitalni potpis, pa
+Windows ne poznaje izdavača i SmartScreen može upozoriti, možda još jednom nakon instalacije. Ako je
+preuzet s gornje poveznice, odaberi **Više informacija › Svejedno pokreni**. Na računalu s uključenom
+značajkom **Smart App Control** Windows može blokirati NexaDock i bez te mogućnosti.
 
 Pri prvom pokretanju prozor **Dobrodošlice** pita za jezik, rub i veličinu trake, zamjenu Windows
 programske trake i pokretanje s Windowsima. Sve to možeš kasnije promijeniti.
@@ -49,6 +55,13 @@ Događaji se vide u kartici Sata, u widgetu Sljedeće i kao Pulse prije sastanka
 ## 5. Izgled
 
 Postavke › **Izgled**: stil, veličina, prozirnost, razmak, odmak od ruba i smanjeno kretanje.
+
+Tekst i ikone prilagođavaju se onome što je iza trake: iznad bijelog prozora Liquid Glass prelazi na
+tamni tekst čim se prozor smiri. Traka na svakom zaslonu prati svoju pozadinu.
+
+Gumb za napajanje na lijevom kraju pita prije nego što isključi računalo. Pitanje se isključuje u
+Postavke › **Položaj i ponašanje** › **Pitaj prije isključivanja računala**.
+
 Bez Windows zamućenja NexaDock sam slika staklo: tvoju pozadinu, zamućenu, ispod nijanse.
 
 ## 6. Tipkovnica i čitači zaslona

@@ -236,6 +236,13 @@ reports them in `HiddenItems`. `DockWindow` shows those same live view models in
 
 - `--exit` signals a named event that the running instance turns into a normal `Exit()`, so the
   taskbar is restored. With nothing running, it does nothing.
+- **Self-install:** a release package started outside `%LOCALAPPDATA%\Programs\NexaDock` offers to
+  install itself before it creates any settings (`Installer`; the decision is `InstallRules` in Core).
+  - A package is recognised by `NexaDock.files.txt`, which only `tools/package.ps1` writes, so
+    development builds never ask. Only the files listed there are copied, and nothing is deleted.
+  - The exe is copied last, because its version tells what is installed. The same or a newer installed
+    version is started instead of being replaced.
+  - A "no" is kept in `install-declined.txt` in the data folder, for that version and folder.
 - `tools/install.ps1` publishes Release (framework-dependent, win-x64) to
   `%LOCALAPPDATA%\Programs\NexaDock` and creates a Start menu shortcut.
 - `tools/uninstall.ps1` removes the program, the shortcut and the startup entry (only if it points
@@ -323,6 +330,11 @@ used to leave an empty glass window.
   - lens depth (a darker lower inner edge)
   - diagonal edge light on the floating bar and on tiles
 - **Pointer light:** a radial light that follows the pointer while it is over the bar. It is a 300 DIP wide element that moves, clipped to the bar, so only that part is redrawn.
+- **Readable text (`GlassContrast`):** models the surface (what is behind, tint, sheen, tile) and adapts the palette to it.
+  - `DockWindow.LookBehind` reads one row of the bar's own glass above the tiles, 350 ms after the last window change, and `GlassContrast.Behind` takes the known tint off again. (A capture without `CAPTUREBLT` leaves out only layered windows, and the blurred bar is not one.) It does nothing while the bar is hidden or the pointer is on it. Painted glass uses the wallpaper sample it already has.
+  - Clear glass has a light variant with dark text; two different thresholds keep it from flickering. Coloured themes raise their tint instead.
+  - Accent and meaning colours (`Bar.Good`, `Bar.Warning`, `Bar.Alert`, `Bar.Charging`) are mixed towards white or black until they reach the contrast. `Bar.OnAccent` is the text on an accent fill.
+  - Cards keep the theme's own tone.
 - **Refraction (opt-in, `LiquidRefraction`):**
   - Ten times a second `ScreenStripCapture` BitBlts the 16-pixel strip just beyond the inner edge. It never captures the bar itself, so the bar stays visible in screenshots.
   - The strip is shown mirrored and squeezed into the rim.
@@ -364,3 +376,6 @@ used to leave an empty glass window.
 - **Calendars:** iCal recurrence, time zones, exclusions, all-day and cancelled events, feed names; Google event mapping; agenda, next event and day dots.
 - **Backup:** round trip without sign-ins, machine values kept, invalid files rejected.
 - **Updates:** release tags, pre-releases, version comparison.
+- **Contrast:** text, icons and accents on every theme over dark to white backgrounds; no flicker around the threshold.
+- **Shut Down:** asks by default, also with settings from before the option.
+- **Self-install:** when it is offered, file lists that point elsewhere, incomplete and interrupted copies.

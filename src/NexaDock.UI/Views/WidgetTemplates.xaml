@@ -26,6 +26,12 @@
     <SolidColorBrush x:Key="Bar.Foreground" Color="White" />
     <SolidColorBrush x:Key="Bar.Secondary" Color="#B0FFFFFF" />
     <SolidColorBrush x:Key="Bar.Accent" Color="#8AB4FF" />
+    <SolidColorBrush x:Key="Bar.OnAccent" Color="#0B0F18" />
+    <SolidColorBrush x:Key="Bar.Good" Color="#5EE6C8" />
+    <SolidColorBrush x:Key="Bar.Warning" Color="#FFD166" />
+    <SolidColorBrush x:Key="Bar.Alert" Color="#FF6B6F" />
+    <SolidColorBrush x:Key="Bar.Charging" Color="#7CD992" />
+    <SolidColorBrush x:Key="Bar.IconOutline" Color="Transparent" />
     <SolidColorBrush x:Key="Bar.HoverFill" Color="#22FFFFFF" />
     <SolidColorBrush x:Key="Bar.Track" Color="#22FFFFFF" />
     <SolidColorBrush x:Key="Bar.Separator" Color="#22FFFFFF" />
@@ -170,9 +176,9 @@
                             </DataTrigger>
                             <DataTrigger Binding="{Binding IsToday}" Value="True">
                                 <Setter TargetName="Today" Property="Visibility" Value="Visible" />
-                                <Setter TargetName="Num" Property="Foreground" Value="White" />
+                                <Setter TargetName="Num" Property="Foreground" Value="{DynamicResource Bar.OnAccent}" />
                                 <Setter TargetName="Num" Property="FontWeight" Value="SemiBold" />
-                                <Setter TargetName="Dot" Property="Fill" Value="White" />
+                                <Setter TargetName="Dot" Property="Fill" Value="{DynamicResource Bar.OnAccent}" />
                             </DataTrigger>
                         </DataTemplate.Triggers>
                     </DataTemplate>
@@ -216,7 +222,7 @@
                                     <Image Source="{Binding Icon}" RenderOptions.BitmapScalingMode="HighQuality" SnapsToDevicePixels="True" UseLayoutRounding="True" />
                                     <Border CornerRadius="8" Background="{DynamicResource Bar.Accent}"
                                             Visibility="{Binding HasIcon, Converter={StaticResource InverseBoolToVisibility}}">
-                                        <TextBlock Text="{Binding Monogram}" Foreground="White" FontWeight="SemiBold" FontSize="14"
+                                        <TextBlock Text="{Binding Monogram}" Foreground="{DynamicResource Bar.OnAccent}" FontWeight="SemiBold" FontSize="14"
                                                    HorizontalAlignment="Center" VerticalAlignment="Center" />
                                     </Border>
                                 </Grid>
@@ -342,7 +348,7 @@
                 <TextBlock Text="{Binding CpuText}" Style="{StaticResource Bar.Text}" FontWeight="SemiBold" FontSize="12" />
             </StackPanel>
             <Grid Width="30" Height="30" ToolTip="{l:Loc system.memory}">
-                <c:RingGauge Value="{Binding Memory}" StrokeThickness="3" Track="{DynamicResource Bar.Track}" Fill="#5EE6C8" />
+                <c:RingGauge Value="{Binding Memory}" StrokeThickness="3" Track="{DynamicResource Bar.Track}" Fill="{DynamicResource Bar.Good}" />
                 <TextBlock Text="{Binding Memory, StringFormat={}{0:0}}" Style="{StaticResource Bar.Text}" FontSize="9.5" FontWeight="SemiBold"
                            HorizontalAlignment="Center" VerticalAlignment="Center" />
             </Grid>
@@ -376,7 +382,7 @@
                 </StackPanel>
                 <StackPanel Grid.Column="1" HorizontalAlignment="Center">
                     <Grid Width="78" Height="78">
-                        <c:RingGauge Value="{Binding Memory}" StrokeThickness="7" Track="{DynamicResource Bar.Track}" Fill="#5EE6C8" />
+                        <c:RingGauge Value="{Binding Memory}" StrokeThickness="7" Track="{DynamicResource Bar.Track}" Fill="{DynamicResource Bar.Good}" />
                         <TextBlock Text="{Binding MemoryText}" Style="{StaticResource Card.Title}" HorizontalAlignment="Center" VerticalAlignment="Center" />
                     </Grid>
                     <TextBlock Text="{Binding MemoryDetail}" Style="{StaticResource Card.Label}" HorizontalAlignment="Center" Margin="0,6,0,0" />
@@ -408,7 +414,7 @@
     <!-- Weather ============================================================================== -->
     <DataTemplate x:Key="WeatherWidget.Tile" DataType="{x:Type w:WeatherWidget}">
         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-            <c:WeatherIcon Kind="{Binding Kind}" Width="28" Height="28" />
+            <c:WeatherIcon Outline="{DynamicResource Bar.IconOutline}" Kind="{Binding Kind}" Width="28" Height="28" />
             <StackPanel Margin="6,0,0,0" VerticalAlignment="Center" Visibility="{Binding HasData, Converter={StaticResource BoolToVisibility}}">
                 <TextBlock Text="{Binding Temperature}" Style="{StaticResource Bar.Text}" FontWeight="SemiBold" FontFamily="{StaticResource DisplayFont}" />
                 <TextBlock Text="{Binding Location}" Style="{StaticResource Bar.SubText}" MaxWidth="90" />
@@ -423,7 +429,7 @@
             <TextBlock Text="{Binding Location}" Style="{StaticResource Card.Title}" />
             <Grid Margin="0,10,0,6">
                 <StackPanel Orientation="Horizontal">
-                    <c:WeatherIcon Kind="{Binding Kind}" Width="58" Height="58" />
+                    <c:WeatherIcon Outline="{DynamicResource Bar.IconOutline}" Kind="{Binding Kind}" Width="58" Height="58" />
                     <TextBlock Text="{Binding Temperature}" Style="{StaticResource Bar.Text}" FontFamily="{StaticResource DisplayFont}"
                                FontSize="44" FontWeight="SemiBold" Margin="10,0,0,0" VerticalAlignment="Center" />
                 </StackPanel>
@@ -443,7 +449,7 @@
                                 Margin="3,0" Padding="4,8">
                             <StackPanel HorizontalAlignment="Center">
                                 <TextBlock Text="{Binding Day}" Style="{StaticResource Card.Label}" HorizontalAlignment="Center" />
-                                <c:WeatherIcon Kind="{Binding Kind}" Width="26" Height="26" Margin="0,4" />
+                                <c:WeatherIcon Outline="{DynamicResource Bar.IconOutline}" Kind="{Binding Kind}" Width="26" Height="26" Margin="0,4" />
                                 <TextBlock Text="{Binding High}" Style="{StaticResource Card.Body}" FontWeight="SemiBold" HorizontalAlignment="Center" />
                                 <TextBlock Text="{Binding Low}" Style="{StaticResource Card.Label}" HorizontalAlignment="Center" />
                             </StackPanel>
@@ -477,6 +483,52 @@
                     ToolTip="{l:Loc media.playPause}" Visibility="{Binding HasMedia, Converter={StaticResource BoolToVisibility}}" />
         </StackPanel>
     </DataTemplate>
+
+    <!-- Slim glass slider for cards. -->
+    <Style x:Key="Card.Slider" TargetType="Slider">
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="IsMoveToPointEnabled" Value="True" />
+        <Setter Property="Minimum" Value="0" />
+        <Setter Property="Maximum" Value="100" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Slider">
+                    <Grid Height="22" Background="Transparent">
+                        <Border Height="4" CornerRadius="2" Background="{DynamicResource Bar.Track}" VerticalAlignment="Center" />
+                        <Track x:Name="PART_Track" VerticalAlignment="Center">
+                            <Track.DecreaseRepeatButton>
+                                <RepeatButton Command="Slider.DecreaseLarge" Focusable="False">
+                                    <RepeatButton.Template>
+                                        <ControlTemplate TargetType="RepeatButton">
+                                            <Border Height="4" CornerRadius="2" Background="{DynamicResource Bar.Accent}" />
+                                        </ControlTemplate>
+                                    </RepeatButton.Template>
+                                </RepeatButton>
+                            </Track.DecreaseRepeatButton>
+                            <Track.IncreaseRepeatButton>
+                                <RepeatButton Command="Slider.IncreaseLarge" Focusable="False">
+                                    <RepeatButton.Template>
+                                        <ControlTemplate TargetType="RepeatButton">
+                                            <Border Background="Transparent" />
+                                        </ControlTemplate>
+                                    </RepeatButton.Template>
+                                </RepeatButton>
+                            </Track.IncreaseRepeatButton>
+                            <Track.Thumb>
+                                <Thumb Focusable="False">
+                                    <Thumb.Template>
+                                        <ControlTemplate TargetType="Thumb">
+                                            <Ellipse Width="16" Height="16" Fill="White" Stroke="{DynamicResource Bar.Accent}" StrokeThickness="2" />
+                                        </ControlTemplate>
+                                    </Thumb.Template>
+                                </Thumb>
+                            </Track.Thumb>
+                        </Track>
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
 
     <DataTemplate x:Key="NowPlayingWidget.Card" DataType="{x:Type w:NowPlayingWidget}">
         <Grid>
@@ -632,7 +684,7 @@
                         </Grid.ColumnDefinitions>
                         <Border x:Name="Box" Width="18" Height="18" CornerRadius="9" BorderThickness="1.5"
                                 BorderBrush="{DynamicResource Bar.Secondary}" VerticalAlignment="Center">
-                            <TextBlock x:Name="Tick" Text="&#xE73E;" FontFamily="{StaticResource IconFont}" FontSize="10" Foreground="White"
+                            <TextBlock x:Name="Tick" Text="&#xE73E;" FontFamily="{StaticResource IconFont}" FontSize="10" Foreground="{DynamicResource Bar.OnAccent}"
                                        HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed" />
                         </Border>
                         <ContentPresenter Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center" />
@@ -649,62 +701,16 @@
         </Setter>
     </Style>
 
-    <!-- Slim glass slider for cards. -->
-    <Style x:Key="Card.Slider" TargetType="Slider">
-        <Setter Property="Focusable" Value="False" />
-        <Setter Property="IsMoveToPointEnabled" Value="True" />
-        <Setter Property="Minimum" Value="0" />
-        <Setter Property="Maximum" Value="100" />
-        <Setter Property="Template">
-            <Setter.Value>
-                <ControlTemplate TargetType="Slider">
-                    <Grid Height="22" Background="Transparent">
-                        <Border Height="4" CornerRadius="2" Background="{DynamicResource Bar.Track}" VerticalAlignment="Center" />
-                        <Track x:Name="PART_Track" VerticalAlignment="Center">
-                            <Track.DecreaseRepeatButton>
-                                <RepeatButton Command="Slider.DecreaseLarge" Focusable="False">
-                                    <RepeatButton.Template>
-                                        <ControlTemplate TargetType="RepeatButton">
-                                            <Border Height="4" CornerRadius="2" Background="{DynamicResource Bar.Accent}" />
-                                        </ControlTemplate>
-                                    </RepeatButton.Template>
-                                </RepeatButton>
-                            </Track.DecreaseRepeatButton>
-                            <Track.IncreaseRepeatButton>
-                                <RepeatButton Command="Slider.IncreaseLarge" Focusable="False">
-                                    <RepeatButton.Template>
-                                        <ControlTemplate TargetType="RepeatButton">
-                                            <Border Background="Transparent" />
-                                        </ControlTemplate>
-                                    </RepeatButton.Template>
-                                </RepeatButton>
-                            </Track.IncreaseRepeatButton>
-                            <Track.Thumb>
-                                <Thumb Focusable="False">
-                                    <Thumb.Template>
-                                        <ControlTemplate TargetType="Thumb">
-                                            <Ellipse Width="16" Height="16" Fill="White" Stroke="{DynamicResource Bar.Accent}" StrokeThickness="2" />
-                                        </ControlTemplate>
-                                    </Thumb.Template>
-                                </Thumb>
-                            </Track.Thumb>
-                        </Track>
-                    </Grid>
-                </ControlTemplate>
-            </Setter.Value>
-        </Setter>
-    </Style>
-
     <!-- Pulse ================================================================================ -->
     <DataTemplate x:Key="PulseWidget.Tile" DataType="{x:Type w:PulseWidget}">
         <Border x:Name="Capsule" CornerRadius="10" Padding="8,4" Background="{DynamicResource Bar.Accent}">
             <StackPanel Orientation="Horizontal">
-                <TextBlock Text="{Binding Glyph}" FontFamily="{StaticResource IconFont}" FontSize="14" Foreground="White" VerticalAlignment="Center" />
-                <TextBlock Text="{Binding Headline}" Foreground="White" FontFamily="{StaticResource UiFont}" FontSize="12.5" FontWeight="SemiBold"
+                <TextBlock Text="{Binding Glyph}" FontFamily="{StaticResource IconFont}" FontSize="14" Foreground="{DynamicResource Bar.OnAccent}" VerticalAlignment="Center" />
+                <TextBlock Text="{Binding Headline}" Foreground="{DynamicResource Bar.OnAccent}" FontFamily="{StaticResource UiFont}" FontSize="12.5" FontWeight="SemiBold"
                            Margin="8,0,0,0" MaxWidth="220" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                 <Border CornerRadius="7" Background="#33FFFFFF" Padding="5,0" Margin="8,0,0,0"
                         Visibility="{Binding CountText, Converter={StaticResource NonEmptyToVisibility}}">
-                    <TextBlock Text="{Binding CountText}" Foreground="White" FontSize="11" FontWeight="SemiBold" />
+                    <TextBlock Text="{Binding CountText}" Foreground="{DynamicResource Bar.OnAccent}" FontSize="11" FontWeight="SemiBold" />
                 </Border>
             </StackPanel>
         </Border>
@@ -744,7 +750,7 @@
                         </Border>
                         <DataTemplate.Triggers>
                             <DataTrigger Binding="{Binding IsCritical}" Value="True">
-                                <Setter TargetName="Icon" Property="Foreground" Value="#FF6B6F" />
+                                <Setter TargetName="Icon" Property="Foreground" Value="{DynamicResource Bar.Alert}" />
                             </DataTrigger>
                             <DataTrigger Binding="{Binding CanOpen}" Value="True">
                                 <Setter TargetName="Row" Property="Cursor" Value="Hand" />
@@ -780,7 +786,7 @@
         </StackPanel>
         <DataTemplate.Triggers>
             <DataTrigger Binding="{Binding IsBreak}" Value="True">
-                <Setter TargetName="Ring" Property="Fill" Value="#5EE6C8" />
+                <Setter TargetName="Ring" Property="Fill" Value="{DynamicResource Bar.Good}" />
             </DataTrigger>
         </DataTemplate.Triggers>
     </DataTemplate>
@@ -820,7 +826,7 @@
         </StackPanel>
         <DataTemplate.Triggers>
             <DataTrigger Binding="{Binding IsBreak}" Value="True">
-                <Setter TargetName="BigRing" Property="Fill" Value="#5EE6C8" />
+                <Setter TargetName="BigRing" Property="Fill" Value="{DynamicResource Bar.Good}" />
             </DataTrigger>
         </DataTemplate.Triggers>
     </DataTemplate>
@@ -909,7 +915,7 @@
     <DataTemplate x:Key="TodosWidget.Tile" DataType="{x:Type w:TodosWidget}">
         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
             <Grid Width="26" Height="26">
-                <c:RingGauge Value="{Binding DonePercent}" StrokeThickness="3" Track="{DynamicResource Bar.Track}" Fill="#5EE6C8" />
+                <c:RingGauge Value="{Binding DonePercent}" StrokeThickness="3" Track="{DynamicResource Bar.Track}" Fill="{DynamicResource Bar.Good}" />
                 <TextBlock Text="&#xE73E;" FontFamily="{StaticResource IconFont}" FontSize="10" Foreground="{DynamicResource Bar.Foreground}"
                            HorizontalAlignment="Center" VerticalAlignment="Center" />
             </Grid>
@@ -1100,7 +1106,7 @@
                             <TextBlock Text="&#xE74D;" FontFamily="{StaticResource IconFont}" FontSize="13" VerticalAlignment="Center"
                                        Foreground="{DynamicResource Bar.Secondary}" x:Name="Bin" />
                             <TextBlock Text="{l:Loc notes.deleteConfirm}" Style="{StaticResource Bar.Text}" FontSize="11.5" Margin="6,0,0,0"
-                                       Foreground="#FF6B6B" VerticalAlignment="Center"
+                                       Foreground="{DynamicResource Bar.Alert}" VerticalAlignment="Center"
                                        Visibility="{Binding IsDeleteArmed, Converter={StaticResource BoolToVisibility}}" />
                         </StackPanel>
                     </Button>
@@ -1160,7 +1166,7 @@
         </StackPanel>
         <DataTemplate.Triggers>
             <DataTrigger Binding="{Binding Muted}" Value="True">
-                <Setter TargetName="Mic" Property="Foreground" Value="#FF6B6F" />
+                <Setter TargetName="Mic" Property="Foreground" Value="{DynamicResource Bar.Alert}" />
             </DataTrigger>
         </DataTemplate.Triggers>
     </DataTemplate>
@@ -1169,7 +1175,7 @@
     <DataTemplate x:Key="NetworkWidget.Tile" DataType="{x:Type w:NetworkWidget}">
         <StackPanel VerticalAlignment="Center" MinWidth="70">
             <StackPanel Orientation="Horizontal">
-                <TextBlock Text="&#xE74B;" FontFamily="{StaticResource IconFont}" FontSize="9" Foreground="#5EE6C8" VerticalAlignment="Center" />
+                <TextBlock Text="&#xE74B;" FontFamily="{StaticResource IconFont}" FontSize="9" Foreground="{DynamicResource Bar.Good}" VerticalAlignment="Center" />
                 <TextBlock Text="{Binding DownText}" Style="{StaticResource Bar.Text}" FontSize="11.5" FontWeight="SemiBold" Margin="4,0,0,0" />
             </StackPanel>
             <StackPanel Orientation="Horizontal">
@@ -1186,7 +1192,7 @@
             <Grid Margin="0,0,0,10">
                 <StackPanel>
                     <TextBlock Text="{l:Loc network.down}" Style="{StaticResource Card.Label}" />
-                    <TextBlock Text="{Binding DownText}" Style="{StaticResource Card.Title}" Foreground="#5EE6C8" />
+                    <TextBlock Text="{Binding DownText}" Style="{StaticResource Card.Title}" Foreground="{DynamicResource Bar.Good}" />
                 </StackPanel>
                 <StackPanel HorizontalAlignment="Right">
                     <TextBlock Text="{l:Loc network.up}" Style="{StaticResource Card.Label}" HorizontalAlignment="Right" />
@@ -1195,7 +1201,7 @@
             </Grid>
             <Border CornerRadius="8" Background="{DynamicResource Bar.Track}" Padding="10">
                 <Grid Width="260" Height="70" ClipToBounds="True">
-                    <Polygon Points="{Binding DownPoints}" Fill="#405EE6C8" Stroke="#5EE6C8" StrokeThickness="1.5" />
+                    <Polygon Points="{Binding DownPoints}" Fill="#405EE6C8" Stroke="{DynamicResource Bar.Good}" StrokeThickness="1.5" />
                     <Polygon Points="{Binding UpPoints}" Fill="#308AB4FF" Stroke="{DynamicResource Bar.Accent}" StrokeThickness="1.2" />
                 </Grid>
             </Border>
@@ -1238,7 +1244,7 @@
                         </StackPanel>
                         <DataTemplate.Triggers>
                             <DataTrigger Binding="{Binding IsLow}" Value="True">
-                                <Setter TargetName="Fill" Property="Background" Value="#FF6B6F" />
+                                <Setter TargetName="Fill" Property="Background" Value="{DynamicResource Bar.Alert}" />
                             </DataTrigger>
                         </DataTemplate.Triggers>
                     </DataTemplate>
@@ -1309,12 +1315,12 @@
                         <StackPanel x:Name="Pair" Orientation="Horizontal" Margin="4.5,0">
                             <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource DeviceBatteryRow.Icon}" VerticalAlignment="Center" />
                             <TextBlock x:Name="Percent" Text="{Binding PercentText}" Style="{StaticResource Bar.Text}" FontSize="12" FontWeight="SemiBold" Margin="5,0,0,0" VerticalAlignment="Center" />
-                            <TextBlock x:Name="Bolt" Text="&#xE945;" FontFamily="{StaticResource IconFont}" FontSize="10" Foreground="#7CD992"
+                            <TextBlock x:Name="Bolt" Text="&#xE945;" FontFamily="{StaticResource IconFont}" FontSize="10" Foreground="{DynamicResource Bar.Charging}"
                                        Margin="2,0,0,0" VerticalAlignment="Center" Visibility="Collapsed" />
                         </StackPanel>
                         <DataTemplate.Triggers>
                             <DataTrigger Binding="{Binding IsLow}" Value="True">
-                                <Setter TargetName="Percent" Property="Foreground" Value="#FF6B6F" />
+                                <Setter TargetName="Percent" Property="Foreground" Value="{DynamicResource Bar.Alert}" />
                             </DataTrigger>
                             <DataTrigger Binding="{Binding IsCharging}" Value="True">
                                 <Setter TargetName="Bolt" Property="Visibility" Value="Visible" />
@@ -1354,10 +1360,10 @@
                         </StackPanel>
                         <DataTemplate.Triggers>
                             <DataTrigger Binding="{Binding IsLow}" Value="True">
-                                <Setter TargetName="Fill" Property="Background" Value="#FF6B6F" />
+                                <Setter TargetName="Fill" Property="Background" Value="{DynamicResource Bar.Alert}" />
                             </DataTrigger>
                             <DataTrigger Binding="{Binding IsCharging}" Value="True">
-                                <Setter TargetName="Fill" Property="Background" Value="#7CD992" />
+                                <Setter TargetName="Fill" Property="Background" Value="{DynamicResource Bar.Charging}" />
                             </DataTrigger>
                         </DataTemplate.Triggers>
                     </DataTemplate>
@@ -1385,7 +1391,7 @@
         <DataTemplate.Triggers>
             <DataTrigger Binding="{Binding IsOn}" Value="True">
                 <Setter TargetName="Plate" Property="Background" Value="{DynamicResource Bar.Accent}" />
-                <Setter TargetName="Glyph" Property="Foreground" Value="White" />
+                <Setter TargetName="Glyph" Property="Foreground" Value="{DynamicResource Bar.OnAccent}" />
             </DataTrigger>
         </DataTemplate.Triggers>
     </DataTemplate>
@@ -1408,7 +1414,7 @@
 
     <DataTemplate x:Key="BrightnessWidget.Tile" DataType="{x:Type w:BrightnessWidget}">
         <StackPanel Orientation="Horizontal" VerticalAlignment="Center" ToolTip="{l:Loc brightness.tip}">
-            <TextBlock Text="&#xE706;" FontFamily="{StaticResource IconFont}" FontSize="15" Foreground="#FFD166" VerticalAlignment="Center" />
+            <TextBlock Text="&#xE706;" FontFamily="{StaticResource IconFont}" FontSize="15" Foreground="{DynamicResource Bar.Warning}" VerticalAlignment="Center" />
             <TextBlock Text="{Binding PercentText}" Style="{StaticResource Bar.Text}" FontSize="12.5" FontWeight="SemiBold" Margin="8,0,0,0" VerticalAlignment="Center" />
         </StackPanel>
     </DataTemplate>
@@ -1641,7 +1647,7 @@
 
             <!-- The coming week -->
             <StackPanel Visibility="{Binding IsConnected, Converter={StaticResource BoolToVisibility}}">
-                <TextBlock Text="{Binding ErrorText}" Style="{StaticResource Card.Label}" Foreground="#FF8A80" TextWrapping="Wrap" TextTrimming="None" Margin="0,8,0,0"
+                <TextBlock Text="{Binding ErrorText}" Style="{StaticResource Card.Label}" Foreground="{DynamicResource Bar.Alert}" TextWrapping="Wrap" TextTrimming="None" Margin="0,8,0,0"
                            Visibility="{Binding ErrorText, Converter={StaticResource NonEmptyToVisibility}}" />
                 <TextBlock Text="{l:Loc calendar.noEvents}" Style="{StaticResource Card.Label}" Margin="0,10,0,0"
                            Visibility="{Binding HasNoEvents, Converter={StaticResource BoolToVisibility}}" />
@@ -1910,13 +1916,27 @@
                             <Trigger.Value><sys:Boolean>True</sys:Boolean></Trigger.Value>
                             <Setter TargetName="Bd" Property="Background" Value="{DynamicResource Bar.Accent}" />
                             <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource Bar.Accent}" />
-                            <Setter TargetName="Content" Property="TextElement.Foreground" Value="#FF0B0F18" />
+                            <Setter TargetName="Content" Property="TextElement.Foreground" Value="{DynamicResource Bar.OnAccent}" />
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
     </Style>
+
+    <!-- Shut down: the question before it (below Card.Pill, which it uses). -->
+    <DataTemplate x:Key="PowerWidget.Card" DataType="{x:Type w:PowerWidget}">
+        <StackPanel Width="230">
+            <TextBlock Text="{l:Loc power.ask}" Style="{StaticResource Card.Title}" TextWrapping="Wrap" />
+            <TextBlock Text="{l:Loc power.askHint}" Style="{StaticResource Card.Label}" TextWrapping="Wrap" TextTrimming="None" Margin="0,4,0,0" />
+            <UniformGrid Columns="2" Margin="0,14,0,0">
+                <Button Style="{StaticResource Card.Pill}" Command="{Binding ConfirmCommand}" Content="{l:Loc power.confirm}" Margin="0,0,4,0">
+                    <Button.Tag><sys:Boolean>True</sys:Boolean></Button.Tag>
+                </Button>
+                <Button Style="{StaticResource Card.Pill}" Command="{Binding CancelCommand}" Content="{l:Loc power.cancel}" Margin="4,0,0,0" />
+            </UniformGrid>
+        </StackPanel>
+    </DataTemplate>
 
     <!-- A full-width list row: content stretches, the hover plate lights up without zooming. -->
     <Style x:Key="Card.RowButton" TargetType="Button" BasedOn="{StaticResource Bar.PlainButton}">
@@ -2126,7 +2146,7 @@
                             </Grid>
                             <DataTemplate.Triggers>
                                 <DataTrigger Binding="{Binding Muted}" Value="True">
-                                    <Setter TargetName="Mute" Property="Foreground" Value="#FF6B6F" />
+                                    <Setter TargetName="Mute" Property="Foreground" Value="{DynamicResource Bar.Alert}" />
                                 </DataTrigger>
                             </DataTemplate.Triggers>
                         </DataTemplate>
@@ -2145,7 +2165,7 @@
                         <TextBlock Text="{Binding BatteryStatus}" Style="{StaticResource Card.Label}" />
                     </StackPanel>
                 </StackPanel>
-                <TextBlock Text="{l:Loc cc.saverOn}" Style="{StaticResource Card.Label}" Margin="0,8,0,0" Foreground="#FFD166"
+                <TextBlock Text="{l:Loc cc.saverOn}" Style="{StaticResource Card.Label}" Margin="0,8,0,0" Foreground="{DynamicResource Bar.Warning}"
                            Visibility="{Binding SaverOn, Converter={StaticResource BoolToVisibility}}" />
                 <TextBlock Text="{l:Loc cc.powerHint}" Style="{StaticResource Card.Label}" FontSize="11" TextWrapping="Wrap" TextTrimming="None" Margin="0,8,0,0"
                            Visibility="{Binding HasBattery, Converter={StaticResource InverseBoolToVisibility}}" />

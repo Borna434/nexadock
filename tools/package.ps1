@@ -26,6 +26,10 @@ if ($LASTEXITCODE -ne 0) { throw 'dotnet publish failed.' }
 # Debug symbols are not needed to run the app.
 Get-ChildItem $staging -Filter *.pdb | Remove-Item -Force
 
+# The app installs exactly these files; without the list a copy never offers to install itself.
+$names = Get-ChildItem $staging -Recurse -File | ForEach-Object { $_.FullName.Substring($staging.Length + 1) }
+Set-Content -Path (Join-Path $staging 'NexaDock.files.txt') -Value $names -Encoding ascii
+
 Compress-Archive -Path (Join-Path $staging '*') -DestinationPath $zip -CompressionLevel Optimal
 Remove-Item $staging -Recurse -Force
 

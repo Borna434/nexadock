@@ -54,15 +54,12 @@ public sealed partial class UpdateService : ObservableObject
         }
     }
 
-    /// <summary>Updates can be installed only into the per-user install made by install.ps1.</summary>
-    public static bool IsInstalledCopy
-    {
-        get
-        {
-            var programs = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", Core.ProductInfo.Name);
-            return string.Equals(Path.GetFullPath(AppContext.BaseDirectory).TrimEnd('\\'), Path.GetFullPath(programs).TrimEnd('\\'), StringComparison.OrdinalIgnoreCase);
-        }
-    }
+    /// <summary>The per-user install folder, used by the installer, the updater and install.ps1.</summary>
+    public static string InstallFolder =>
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", Core.ProductInfo.Name);
+
+    /// <summary>Updates can be installed only into the per-user install.</summary>
+    public static bool IsInstalledCopy => InstallRules.SameFolder(AppContext.BaseDirectory, InstallFolder);
 
     [ObservableProperty] private string _statusText;
     [ObservableProperty] private bool _isAvailable;

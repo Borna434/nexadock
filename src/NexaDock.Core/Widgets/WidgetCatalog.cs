@@ -137,7 +137,7 @@ public static class WidgetCatalog
         new(WidgetTypes.RecycleBin, "Recycle Bin", WidgetCategory.Apps,
             "What the bin holds; open it or empty it.", Glyph(0xE74D)),
         new(WidgetTypes.Power, "Shut Down", WidgetCategory.System,
-            "A small power button at the left end: one click shuts the computer down.", Glyph(0xE7E8)),
+            "A small power button at the left end that shuts the computer down. It asks first, unless you turn that off in Settings.", Glyph(0xE7E8)),
         new(WidgetTypes.DeviceBattery, "Device Battery", WidgetCategory.System,
             "Battery of your Logitech wireless mouse, SteelSeries Arctis 7+ headset and AirPods, read straight from the devices: no Logitech, SteelSeries or Apple software needed.", Glyph(0xE962)),
 

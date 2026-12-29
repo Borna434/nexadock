@@ -28,6 +28,12 @@ public sealed partial class DockViewModel : ObservableObject, IDisposable
 
     private readonly WallpaperAccent _wallpaper;
 
+    /// <summary>Average colours behind the bar, left to right, as last looked at.</summary>
+    private IReadOnlyList<Rgb> _behind = GlassContrast.UnknownBehind;
+
+    /// <summary>The theme as adapted to that: what the bar is painted with now.</summary>
+    private ThemePalette _barPalette = ThemePalettes.All[0];
+
     public DockViewModel(ISettingsService settings, WidgetFactory factory, IAppShell shell, PulseCenter pulse, BarTarget target, WallpaperAccent wallpaper, ILogger<DockViewModel> logger)
     {
         _wallpaper = wallpaper;
@@ -137,6 +143,7 @@ public sealed partial class DockViewModel : ObservableObject, IDisposable
     /// <summary>Transparent margin (DIPs) around the glass for the fallback drop shadow.</summary>
     public double ShadowPadding => Backdrop == BackdropKind.TranslucentFallback ? 14 : 0;
 
+    /// <summary>The theme's own tone, used by cards; the bar's follows <see cref="GlassBrushes.IsDark"/>.</summary>
     public bool IsDarkTheme => ThemePalettes.Get(Current.Theme).IsDark;
 
     public DockSettings Settings => Current;
@@ -164,6 +171,23 @@ public sealed partial class DockViewModel : ObservableObject, IDisposable
         Backdrop = kind;
         IsFallbackBackdrop = kind == BackdropKind.TranslucentFallback;
         ApplyAppearance(Current);
+    }
+
+    /// <summary>The bar's own glass was read from the screen, in a row at height <paramref name="y"/> (0–1) without tiles.</summary>
+    public void SetShown(IReadOnlyList<Rgb> shown, double y)
+    {
+        var alpha = GlassContrast.TintAlpha(_barPalette, Current.Opacity, Backdrop == BackdropKind.NativeAcrylic);
+        SetBehind(shown.Select(c => GlassContrast.Behind(c, _barPalette, alpha, y)).ToList(), GlassContrast.Tolerance(alpha));
+    }
+
+    /// <summary>The view behind the bar changed: adapt text and icons, but only when it matters.</summary>
+    public void SetBehind(IReadOnlyList<Rgb> behind, int tolerance = 16)
+    {
+        if (behind.Count > 0 && GlassContrast.Differs(_behind, behind, tolerance))
+        {
+            _behind = behind;
+            ApplyAppearance(Current);
+        }
     }
 
     public void SetDpiScale(double scale)
@@ -258,8 +282,20 @@ public sealed partial class DockViewModel : ObservableObject, IDisposable
             var hex = $"#{accent.R:X2}{accent.G:X2}{accent.B:X2}";
             palette = palette with { Accent = hex, Glow = hex };
         }
-        Brushes = GlassBrushes.Create(palette, s.Opacity, Backdrop);
-        CardBrushes = GlassBrushes.Create(palette, Math.Max(s.Opacity + 0.2, 0.7), Backdrop);
+
+        // Text and icons adapt to the glass. Cards keep the theme's own tone: they open elsewhere,
+        // on Windows' acrylic, which evens out what is behind them.
+        var blur = Backdrop == BackdropKind.NativeAcrylic;
+        _barPalette = GlassContrast.Adapt(palette, s.Opacity, blur, _behind, wasLight: Brushes is { IsDark: false });
+        Brushes = GlassBrushes.Create(_barPalette, s.Opacity, Backdrop, _behind);
+
+        var cardOpacity = Math.Max(s.Opacity + 0.2, 0.7);
+        var behindCards = GlassContrast.BehindCards(palette.IsDark);
+        var card = palette with
+        {
+            Accent = GlassContrast.Readable(palette.Accent, palette, GlassContrast.TintAlpha(palette, cardOpacity, blur), behindCards),
+        };
+        CardBrushes = GlassBrushes.Create(card, cardOpacity, Backdrop, behindCards);
         OnPropertyChanged(nameof(IsDarkTheme));
         OnPropertyChanged(nameof(Settings));
         AppearanceChanged?.Invoke(this, EventArgs.Empty);

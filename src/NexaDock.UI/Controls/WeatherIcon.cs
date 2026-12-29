@@ -20,6 +20,16 @@ public sealed class WeatherIcon : FrameworkElement
     private static readonly Brush BoltFill = Frozen(new SolidColorBrush(Color.FromRgb(0xFF, 0xD2, 0x3F)));
     private static readonly Pen FogPen = FrozenPen(new SolidColorBrush(Color.FromArgb(0xE0, 0xD6, 0xDE, 0xEA)), 1.8);
 
+    /// <summary>Drawn around clouds, which are white and would vanish on light glass.</summary>
+    public static readonly DependencyProperty OutlineProperty = DependencyProperty.Register(
+        nameof(Outline), typeof(Brush), typeof(WeatherIcon), new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsRender));
+
+    public Brush? Outline
+    {
+        get => (Brush?)GetValue(OutlineProperty);
+        set => SetValue(OutlineProperty, value);
+    }
+
     public WeatherKind Kind
     {
         get => (WeatherKind)GetValue(KindProperty);
@@ -113,13 +123,18 @@ public sealed class WeatherIcon : FrameworkElement
     }
 
     /// <summary>A cloud whose bounding box starts at (x, y) and is about 19×11 units.</summary>
-    private static void Cloud(DrawingContext dc, double x, double y, Brush fill)
+    private void Cloud(DrawingContext dc, double x, double y, Brush fill)
     {
         var g = new GeometryGroup { FillRule = FillRule.Nonzero };
         g.Children.Add(new EllipseGeometry(new Point(x + 6, y + 7.5), 4.2, 3.6));
         g.Children.Add(new EllipseGeometry(new Point(x + 10.5, y + 5), 5, 4.8));
         g.Children.Add(new EllipseGeometry(new Point(x + 14.8, y + 7.6), 4, 3.5));
         g.Children.Add(new RectangleGeometry(new Rect(x + 6, y + 7.5, 8.8, 3.6)));
+        if (Outline is { } outline)
+        {
+            dc.DrawGeometry(null, new Pen(outline, 1.6), g); // the fill covers its inner half and the seams
+        }
+
         dc.DrawGeometry(fill, null, g);
     }
 

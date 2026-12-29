@@ -21,7 +21,7 @@ public static class Uninstaller
 
     private static string Exe => Path.Combine(InstallDir, "NexaDock.exe");
 
-    private static string StartMenuShortcut => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), "NexaDock.lnk");
+    internal static string StartMenuShortcut => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), "NexaDock.lnk");
 
     /// <summary>Writes or refreshes the Apps list entry; only for the installed copy.</summary>
     public static void Register()
