@@ -1,5 +1,4 @@
 using System.Windows;
-using System.Windows.Media;
 using System.Windows.Threading;
 using Microsoft.Extensions.Logging;
 using Microsoft.Win32;
@@ -11,8 +10,9 @@ namespace NexaDock.UI.Services;
 
 /// <summary>
 /// Keeps an eye on the background blur of every bar. Windows sometimes drops it (after a display
-/// change, sleep, a driver hiccup); the guard puts it back. When that keeps happening, or the
-/// graphics card stops rendering for WPF, it switches to the painted glass by itself and says so.
+/// change, sleep, a driver hiccup); the guard puts it back. When that keeps happening, it switches to
+/// the painted glass by itself and says so. The bars draw on the processor, so changes of the
+/// graphics card (a driver reset, Remote Desktop) are no reason to give the blur up.
 /// </summary>
 public sealed class GlassGuard
 {
@@ -48,7 +48,6 @@ public sealed class GlassGuard
             SystemEvents.DisplaySettingsChanged += OnSystemChanged;
             SystemEvents.PowerModeChanged += OnPowerChanged;
             SystemEvents.SessionSwitch += OnSessionSwitch;
-            RenderCapability.TierChanged += OnTierChanged;
         }
 
         _timer.Start();
@@ -123,16 +122,6 @@ public sealed class GlassGuard
         if (e.Reason is SessionSwitchReason.SessionUnlock or SessionSwitchReason.ConsoleConnect or SessionSwitchReason.RemoteConnect)
         {
             Later(Refresh);
-        }
-    }
-
-    private void OnTierChanged(object? sender, EventArgs e)
-    {
-        var tier = RenderCapability.Tier >> 16;
-        _logger.LogInformation("Graphics rendering tier changed to {Tier}.", tier);
-        if (tier < 2)
-        {
-            Application.Current?.Dispatcher.BeginInvoke(() => GiveUp("the graphics card stopped hardware rendering"));
         }
     }
 

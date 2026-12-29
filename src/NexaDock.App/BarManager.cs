@@ -55,7 +55,7 @@ public sealed class BarManager : IDisposable
             bar.UserHidden = false;
             if (!bar.IsVisible)
             {
-                bar.Show();
+                bar.ShowBar();
             }
 
             bar.Reposition();
@@ -106,7 +106,7 @@ public sealed class BarManager : IDisposable
                 bar.UserHidden = _hidden;
                 if (!_hidden)
                 {
-                    bar.Show();
+                    bar.ShowBar();
                 }
 
                 _logger.LogInformation("Added a bar on {Display}.", device);

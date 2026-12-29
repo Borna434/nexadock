@@ -150,6 +150,82 @@ public class BackgroundWorkTests
     }
 
     [Fact]
+    public void Widgets_stay_live_while_a_bar_is_visible_on_another_display()
+    {
+        object main = new(), second = new();
+        var changes = 0;
+        void OnChanged(object? sender, EventArgs e) => changes++;
+        QuietMode.Changed += OnChanged;
+        try
+        {
+            QuietMode.Report(second, hidden: false);
+            QuietMode.Report(main, hidden: true);
+            Assert.False(QuietMode.IsActive); // the second bar's clock used to stop here
+
+            QuietMode.Forget(second); // that display is unplugged
+            Assert.True(QuietMode.IsActive);
+
+            QuietMode.Report(main, hidden: false);
+            Assert.False(QuietMode.IsActive);
+            Assert.Equal(2, changes);
+        }
+        finally
+        {
+            QuietMode.Forget(main);
+            QuietMode.Forget(second);
+            QuietMode.Changed -= OnChanged;
+        }
+
+        Assert.False(QuietMode.IsActive); // no bars at all is not a game
+    }
+
+    [Fact]
+    public void The_clock_is_right_as_soon_as_the_game_ends()
+    {
+        object bar = new();
+        var ticks = 0;
+        void OnTick(object? sender, EventArgs e) => ticks++;
+        QuietMode.Report(bar, hidden: true);
+        ClockTicker.Subscribe(OnTick);
+        try
+        {
+            QuietMode.Report(bar, hidden: false); // no dispatcher runs here: only the event can tick
+            Assert.Equal(1, ticks);
+        }
+        finally
+        {
+            ClockTicker.Unsubscribe(OnTick);
+            QuietMode.Forget(bar);
+        }
+    }
+
+    private sealed class WeatherAtStartup : IWeatherService
+    {
+        public bool Online { get; set; }
+
+        public Task<WeatherReport> GetAsync(string city, CancellationToken cancellationToken) => Online
+            ? Task.FromResult(new WeatherReport(city, 5, 3, 0, 10, 60, true, [], DateTimeOffset.Now))
+            : Task.FromException<WeatherReport>(new WeatherException("Weather is unavailable right now."));
+    }
+
+    [Fact]
+    public void Weather_retries_soon_when_the_network_was_not_ready()
+    {
+        var service = new WeatherAtStartup();
+        using var weather = new WeatherWidget(WidgetPlacement.Create(WidgetTypes.Weather), service, null!);
+        var timer = (DispatcherTimer)typeof(WeatherWidget).GetField("_timer", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(weather)!;
+
+        weather.ApplySettings(DockSettings.Default with { WeatherCity = "Test" });
+        Assert.False(weather.HasData);
+        Assert.Equal(TimeSpan.FromMinutes(1), timer.Interval);
+
+        service.Online = true;
+        weather.RefreshCommand.Execute(null);
+        Assert.True(weather.HasData);
+        Assert.Equal(TimeSpan.FromMinutes(15), timer.Interval);
+    }
+
+    [Fact]
     public async Task Drives_are_read_off_the_calling_thread()
     {
         using var settings = Settings();

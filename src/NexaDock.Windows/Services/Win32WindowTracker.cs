@@ -7,6 +7,7 @@ using System.Text;
 using System.Windows.Threading;
 using Microsoft.Extensions.Logging;
 using NexaDock.Core.Abstractions;
+using NexaDock.Core.Layout;
 using NexaDock.Core.Models;
 using static NexaDock.Windows.Interop.NativeMethods;
 
@@ -66,7 +67,7 @@ public sealed class Win32WindowTracker : IWindowTracker, IDisposable
         _poll.Tick += (_, _) =>
         {
             Refresh();
-            ForegroundMoved?.Invoke(this, EventArgs.Empty); // fallback if a location event was missed
+            RaiseForegroundMoved(); // fallback if a location event was missed
         };
         _poll.Start();
 
@@ -74,7 +75,7 @@ public sealed class Win32WindowTracker : IWindowTracker, IDisposable
         _moveDebounce.Tick += (_, _) =>
         {
             _moveDebounce.Stop();
-            ForegroundMoved?.Invoke(this, EventArgs.Empty);
+            RaiseForegroundMoved();
         };
 
         const uint flags = WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS;
@@ -156,8 +157,15 @@ public sealed class Win32WindowTracker : IWindowTracker, IDisposable
         _windows = list;
         if (changed)
         {
+            RememberFullscreenFront();
             Changed?.Invoke(this, EventArgs.Empty);
         }
+    }
+
+    private void RaiseForegroundMoved()
+    {
+        RememberFullscreenFront();
+        ForegroundMoved?.Invoke(this, EventArgs.Empty);
     }
 
     private bool TryDescribe(IntPtr hwnd, IntPtr foreground, out TrackedWindow window)
@@ -329,61 +337,117 @@ public sealed class Win32WindowTracker : IWindowTracker, IDisposable
         }
     }
 
-    public bool IsForegroundFullscreen(MonitorInfo monitor)
+    /// <summary>Windows that were full screen while in front; they still cover their display after focus moves on.</summary>
+    private readonly HashSet<IntPtr> _wasFullscreen = new();
+
+    public bool IsCoveredByFullscreen(MonitorInfo monitor)
     {
-        var fg = GetForegroundWindow();
-        if (fg == IntPtr.Zero || fg == GetShellWindow() || fg == GetDesktopWindow())
-        {
-            return false;
-        }
-
-        GetWindowThreadProcessId(fg, out var pid);
-        if (pid == _ownProcessId)
-        {
-            return false;
-        }
-
-        var cls = GetClass(fg);
-        if (cls is "Progman" or "WorkerW" or "Shell_TrayWnd" or "Windows.UI.Core.CoreWindow")
-        {
-            return false;
-        }
-
-        if (!GetWindowRect(fg, out var r))
-        {
-            return false;
-        }
-
-        var b = monitor.Bounds;
-        var coversMonitor = r.Left <= b.X && r.Top <= b.Y && r.Right >= b.Right && r.Bottom >= b.Bottom;
-        if (!coversMonitor)
-        {
-            return false;
-        }
-
-        // A borderless window exactly the size of the display: browser video and F11, borderless
-        // games. Windows does not always report these as "busy" (YouTube in Chrome, for one).
-        var exact = Math.Abs(r.Left - b.X) <= 1 && Math.Abs(r.Top - b.Y) <= 1
-            && Math.Abs(r.Right - b.Right) <= 1 && Math.Abs(r.Bottom - b.Bottom) <= 1;
-        var style = (long)GetWindowLongPtr(fg, GwlStyle);
-        if (exact && (style & WsCaption) != WsCaption)
-        {
-            return true;
-        }
-
-        // Maximized windows can report a rectangle covering the whole monitor (frameless apps);
-        // they are not full-screen.
-        if (IsZoomed(fg))
-        {
-            return false;
-        }
-
-        // Windows' own verdict (what the taskbar uses): a window that merely covers the screen,
-        // such as a frameless app sized to the monitor, is not "full screen".
-        return SHQueryUserNotificationState(out var state) == 0
-            && state is QunsBusy or QunsRunningD3DFullScreen or QunsPresentationMode;
+        RememberFullscreenFront();
+        return FullscreenRule.IsCovered(monitor.Bounds, Describe(GetForegroundWindow()), WindowStack(), IsSystemBusy());
     }
 
+    public bool IsFullscreenAppFocused { get; private set; }
+
+    /// <summary>Notes whether the window in front is full screen on its own display.</summary>
+    private void RememberFullscreenFront()
+    {
+        var fg = GetForegroundWindow();
+        var front = Describe(fg);
+        if (front.Role == ScreenWindowRole.Passing)
+        {
+            return; // switching windows: the last answer still holds
+        }
+
+        IsFullscreenAppFocused = front.Role == ScreenWindowRole.App
+            && DisplayOf(fg) is { } display
+            && FullscreenRule.IsFullscreen(front, display, IsSystemBusy());
+
+        if (IsFullscreenAppFocused)
+        {
+            _wasFullscreen.RemoveWhere(h => !IsWindow(h));
+            _wasFullscreen.Add(fg);
+        }
+    }
+
+    /// <summary>Visible top-level windows, topmost first, without overlays and helper windows.</summary>
+    private List<ScreenWindow> WindowStack()
+    {
+        const long overlay = WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WsExTransparent;
+        var stack = new List<ScreenWindow>();
+        EnumWindows((hwnd, _) =>
+        {
+            if (!IsWindowVisible(hwnd) || IsIconic(hwnd) || IsCloaked(hwnd))
+            {
+                return true;
+            }
+
+            var window = Describe(hwnd);
+            if (window.Role == ScreenWindowRole.Desktop)
+            {
+                stack.Add(window);
+                return false; // nothing below the desktop shows
+            }
+
+            if (window.Role == ScreenWindowRole.App && (GetWindowLongPtr(hwnd, GWL_EXSTYLE).ToInt64() & overlay) == 0)
+            {
+                stack.Add(window);
+            }
+
+            return true;
+        }, IntPtr.Zero);
+        return stack;
+    }
+
+    private ScreenWindow Describe(IntPtr hwnd)
+    {
+        if (hwnd == IntPtr.Zero || !GetWindowRect(hwnd, out var r))
+        {
+            return new ScreenWindow(ScreenWindowRole.Passing, default);
+        }
+
+        GetWindowThreadProcessId(hwnd, out var pid);
+        var role = pid == _ownProcessId ? ScreenWindowRole.Desk : RoleOf(hwnd);
+        var style = GetWindowLongPtr(hwnd, GwlStyle).ToInt64();
+        return new ScreenWindow(
+            role,
+            new PixelRect(r.Left, r.Top, r.Right - r.Left, r.Bottom - r.Top),
+            IsBorderless: (style & WsCaption) != WsCaption,
+            IsMaximized: IsZoomed(hwnd),
+            WasFullscreen: _wasFullscreen.Contains(hwnd));
+    }
+
+    private static ScreenWindowRole RoleOf(IntPtr hwnd)
+    {
+        if (hwnd == GetShellWindow() || hwnd == GetDesktopWindow())
+        {
+            return ScreenWindowRole.Desktop;
+        }
+
+        return GetClass(hwnd) switch
+        {
+            "Progman" or "WorkerW" => ScreenWindowRole.Desktop,
+            "Windows.UI.Core.CoreWindow" => ScreenWindowRole.Desk,
+
+            // Alt+Tab and Task View (Windows 11, Windows 10), and what holds the focus between two windows.
+            "XamlExplorerHostIslandWindow" or "MultitaskingViewFrame" or "TaskSwitcherWnd" or "ForegroundStaging"
+                or "Shell_TrayWnd" or "Shell_SecondaryTrayWnd" => ScreenWindowRole.Passing,
+            _ => ScreenWindowRole.App,
+        };
+    }
+
+    private static PixelRect? DisplayOf(IntPtr hwnd)
+    {
+        var info = new MONITORINFOEX { cbSize = Marshal.SizeOf<MONITORINFOEX>(), szDevice = string.Empty };
+        return GetMonitorInfo(MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST), ref info)
+            ? new PixelRect(info.rcMonitor.Left, info.rcMonitor.Top, info.rcMonitor.Right - info.rcMonitor.Left, info.rcMonitor.Bottom - info.rcMonitor.Top)
+            : null;
+    }
+
+    private static bool IsSystemBusy() =>
+        SHQueryUserNotificationState(out var state) == 0
+        && state is QunsBusy or QunsRunningD3DFullScreen or QunsPresentationMode;
+
+    private const long WsExTransparent = 0x00000020L;
     private const int GwlStyle = -16;
     private const long WsCaption = 0x00C00000;
     private const int QunsBusy = 2;

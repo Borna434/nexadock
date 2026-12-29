@@ -32,6 +32,8 @@ programske trake i pokretanje s Windowsima. Sve to možeš kasnije promijeniti.
 | Povijest međuspremnika | **Win+Alt+V** |
 | Promijeniti profil (Posao, Igre…) | Desni klik na traku › **Profil** |
 
+U igri ili videu preko cijelog zaslona oba su prečaca isključena, pa tipke idu igri.
+
 ## 3. Pulse: kad traka traži pažnju
 
 Pločica zasvijetli kad nešto treba tebe: slaba baterija, pun disk, zauzet procesor, sastanak za

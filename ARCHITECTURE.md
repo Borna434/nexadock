@@ -98,8 +98,8 @@ sweeping over it: 0.6 new images a second before, more than 40 now, for about ha
   cursor and the top or bottom half of that display decide the new placement.
 - **Hover a running app for 480 ms:** `PreviewWindow` registers DWM thumbnails for the app's
   windows, up to five.
-- **Full-screen hiding:** the window tracker's foreground events hide the bar while a non-maximized
-  window covers the whole display.
+- **Full-screen hiding:** the window tracker's foreground events hide the bar while a full-screen
+  app covers its display (see [Full-screen detection](#full-screen-detection)).
 
 ## Taskbar replacement
 
@@ -243,10 +243,19 @@ reports them in `HiddenItems`. `DockWindow` shows those same live view models in
 
 ### Full-screen detection
 
-A window counts as full screen only when two things hold:
-- the foreground window covers the monitor and is not maximized
-- `SHQueryUserNotificationState` reports busy, Direct3D full screen or presentation mode (the
-  signal the Windows taskbar uses)
+`FullscreenRule` (Core) decides per display; `Win32WindowTracker` feeds it the windows. A window in
+front counts as full screen when it covers the monitor and either:
+- is borderless and exactly the monitor's size (games, F11, browser video), or
+- is not maximized and `SHQueryUserNotificationState` reports busy, Direct3D full screen or
+  presentation mode (the signal the Windows taskbar uses)
+
+When the window in front is on another display, or is only the Alt+Tab overlay, the topmost window on
+the bar's display decides. It counts only if it was full screen while in front, so overlays that cover
+the screen (Discord, NVIDIA) never hide the bar.
+
+While a full-screen app has the focus, the global shortcuts are unregistered
+(`IGlobalHotkey.SetPaused`): Alt+Space is a common key pair in games. `QuietMode` is on only while
+every bar is hidden, so a bar on a second display stays live beside a game.
 
 The bar is only hidden or shown after it has finished loading. A `Hide()` during the first `Show()`
 used to leave an empty glass window.

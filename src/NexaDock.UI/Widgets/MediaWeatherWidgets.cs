@@ -19,6 +19,11 @@ public sealed partial class WeatherWidget : WidgetViewModel
 {
     private readonly IWeatherService _weather;
     private readonly IAppShell _shell;
+    private static readonly TimeSpan RefreshEvery = TimeSpan.FromMinutes(15);
+
+    /// <summary>After a failure: right after Windows starts or wakes, the network is often not there yet.</summary>
+    private static readonly TimeSpan RetryAfter = TimeSpan.FromMinutes(1);
+
     private readonly DispatcherTimer _timer;
     private CancellationTokenSource? _cts;
     private string _city = string.Empty;
@@ -28,7 +33,7 @@ public sealed partial class WeatherWidget : WidgetViewModel
     {
         _weather = weather;
         _shell = shell;
-        _timer = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMinutes(15) };
+        _timer = new DispatcherTimer(DispatcherPriority.Background) { Interval = RefreshEvery };
         _timer.Tick += async (_, _) => await RefreshAsync();
     }
 
@@ -108,12 +113,15 @@ public sealed partial class WeatherWidget : WidgetViewModel
 
             HasData = true;
             Status = string.Empty;
+            _timer.Interval = RefreshEvery;
         }
         catch (WeatherException ex)
         {
+            var unknownCity = ex.Message.Contains("not found", StringComparison.OrdinalIgnoreCase);
+            _timer.Interval = unknownCity ? RefreshEvery : RetryAfter;
             if (!HasData)
             {
-                Status = ex.Message.Contains("not found", StringComparison.OrdinalIgnoreCase) ? Loc.T("weather.notFound") : Loc.T("weather.offline");
+                Status = unknownCity ? Loc.T("weather.notFound") : Loc.T("weather.offline");
             }
         }
         catch (OperationCanceledException)

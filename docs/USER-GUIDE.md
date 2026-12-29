@@ -33,6 +33,8 @@ replace the Windows taskbar and whether to start with Windows. You can change al
 | Clipboard history | **Win+Alt+V** |
 | Switch profile (Work, Gaming…) | Right-click the bar › **Profile** |
 
+In a full-screen game or video both shortcuts are off, so the keys go to the game.
+
 ## 3. Pulse: when the bar asks for attention
 
 A tile glows when something needs you: low battery, a full disk, a busy CPU, a meeting in

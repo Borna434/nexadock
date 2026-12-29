@@ -132,6 +132,9 @@ public interface IGlobalHotkey
     bool IsRegistered { get; }
 
     void Unregister();
+
+    /// <summary>Gives the shortcuts back to the app in front (a game may use the same keys) until resumed.</summary>
+    void SetPaused(bool paused);
 }
 
 /// <summary>Copies a small region of the screen (for the refraction rim).</summary>
@@ -224,8 +227,14 @@ public interface IWindowTracker
 
     void Close(IntPtr hwnd);
 
-    /// <summary>True when the foreground window covers the whole given monitor (game, video, slideshow).</summary>
-    bool IsForegroundFullscreen(MonitorInfo monitor);
+    /// <summary>
+    /// True while a full-screen app (game, video, slideshow) covers the given monitor, also when the
+    /// focus is on another monitor.
+    /// </summary>
+    bool IsCoveredByFullscreen(MonitorInfo monitor);
+
+    /// <summary>True while the window in front is a full-screen app; current when <see cref="Changed"/> and <see cref="ForegroundMoved"/> are raised.</summary>
+    bool IsFullscreenAppFocused { get; }
 
     /// <summary>GDI name of the display a window is on (most of its area), e.g. \\.\DISPLAY2.</summary>
     string? GetMonitorDeviceName(IntPtr hwnd);

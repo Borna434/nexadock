@@ -128,6 +128,14 @@ public abstract partial class WidgetViewModel : ObservableObject, IDisposable
     {
     }
 
+    /// <summary>
+    /// The bar is back after a full-screen app. Widgets that refresh rarely catch up here, so the
+    /// bar does not show the state from before the game.
+    /// </summary>
+    public virtual void OnGameEnded()
+    {
+    }
+
     /// <summary>Click on a tile without a card.</summary>
     public virtual void OnClick()
     {

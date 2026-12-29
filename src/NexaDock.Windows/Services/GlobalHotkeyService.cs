@@ -10,6 +10,8 @@ namespace NexaDock.Windows.Services;
 /// <summary>
 /// One system-wide shortcut (RegisterHotKey) on a hidden message window. Registration fails when
 /// another app already owns the combination (PowerToys Run uses Alt+Space, for example).
+/// Paused while a full-screen app has the focus: Alt+Space is walk and jump in many games, and the
+/// search box opening on it threw the player out of the game.
 /// </summary>
 public sealed class GlobalHotkeyService : IGlobalHotkey, IDisposable
 {
@@ -32,8 +34,26 @@ public sealed class GlobalHotkeyService : IGlobalHotkey, IDisposable
     private const uint VK_V = 0x56;
     private bool _clipboardRegistered;
 
+    // What the settings ask for, also while paused.
+    private LauncherHotkey _wanted = LauncherHotkey.Off;
+    private bool _clipboardWanted;
+    private bool _paused;
+
+    public void SetPaused(bool paused)
+    {
+        if (_paused == paused)
+        {
+            return;
+        }
+
+        _paused = paused;
+        Register(_wanted);
+        RegisterClipboard(_clipboardWanted);
+    }
+
     public bool RegisterClipboard(bool enabled)
     {
+        _clipboardWanted = enabled;
         _window ??= CreateWindow();
         if (_clipboardRegistered)
         {
@@ -41,7 +61,7 @@ public sealed class GlobalHotkeyService : IGlobalHotkey, IDisposable
             _clipboardRegistered = false;
         }
 
-        if (!enabled)
+        if (!enabled || _paused)
         {
             return true;
         }
@@ -60,7 +80,9 @@ public sealed class GlobalHotkeyService : IGlobalHotkey, IDisposable
     public bool Register(LauncherHotkey hotkey)
     {
         Unregister();
-        if (hotkey == LauncherHotkey.Off)
+        var firstTime = _wanted != hotkey;
+        _wanted = hotkey;
+        if (hotkey == LauncherHotkey.Off || _paused)
         {
             return true;
         }
@@ -77,7 +99,10 @@ public sealed class GlobalHotkeyService : IGlobalHotkey, IDisposable
         _registered = RegisterHotKey(_window.Handle, Id, modifiers | MOD_NOREPEAT, VK_SPACE);
         if (_registered)
         {
-            _logger.LogInformation("Launcher shortcut registered: {Hotkey}.", hotkey);
+            if (firstTime) // not again after every game
+            {
+                _logger.LogInformation("Launcher shortcut registered: {Hotkey}.", hotkey);
+            }
         }
         else
         {

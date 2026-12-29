@@ -45,7 +45,8 @@ $i = 0
 foreach ($screen in [System.Windows.Forms.Screen]::AllScreens) {
     $i++
     $b = $screen.Bounds
-    $parts = if ($Strip -gt 0 -and $Strip * 2 -lt $b.Height) { @(@($b.Y, $Strip), @(($b.Bottom - $Strip), $Strip)) } else { @(, @($b.Y, $b.Height)) }
+    # The outer @() keeps a single part a list of one part; without it PowerShell unrolls it to two numbers.
+    $parts = @(if ($Strip -gt 0 -and $Strip * 2 -lt $b.Height) { @($b.Y, $Strip), @(($b.Bottom - $Strip), $Strip) } else { , @($b.Y, $b.Height) })
     $height = ($parts | ForEach-Object { $_[1] } | Measure-Object -Sum).Sum
     $bmp = New-Object System.Drawing.Bitmap $b.Width, $height
     $g = [System.Drawing.Graphics]::FromImage($bmp)

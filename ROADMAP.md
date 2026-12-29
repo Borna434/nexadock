@@ -84,7 +84,7 @@
 - [x] **Crash reports:** crash files, a note after a crash, "Copy diagnostic report" (links shortened)
 - [x] **Resource watch:** memory, handles and window objects logged every 15 minutes, warning on growth
 - [x] **Glass guard:** the blur is put back after display changes, sleep and unlock; painted glass when
-      the graphics card stops hardware rendering
+      Windows keeps dropping it
 - [x] Bars placed again after Explorer restarts, sleep, unlock and Remote Desktop
 - [x] **Accessibility:** every tile, app and panel button is a named, invokable button for screen readers
 - [x] **Memory** below 150 MB (was about 300 MB): chunked log reading, workstation GC with memory conservation

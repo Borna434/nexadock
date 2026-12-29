@@ -91,8 +91,19 @@ public sealed partial class ClaudeWidget : WidgetViewModel
 
     public override void OnLanguageChanged() => Present();
 
+    public override async void OnGameEnded()
+    {
+        Present(); // the session may have reset meanwhile
+        if (DateTime.UtcNow - _loadedAt > _refresh.Interval)
+        {
+            await LoadAsync(); // not on every quick Alt+Tab: it reads 30 days of logs
+        }
+    }
+
     [RelayCommand]
     private Task Refresh() => LoadAsync();
+
+    private DateTime _loadedAt;
 
     private async Task LoadAsync()
     {
@@ -102,6 +113,7 @@ public sealed partial class ClaudeWidget : WidgetViewModel
         }
 
         _loading = true;
+        _loadedAt = DateTime.UtcNow;
         try
         {
             var found = _source.LogsFound;

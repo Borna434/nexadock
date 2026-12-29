@@ -366,9 +366,36 @@ public sealed class Win32DockWindowHost : IDockWindowHost, IDisposable
             case WM_SETTINGCHANGE when wParam.ToInt64() == SPI_SETWORKAREA:
                 Invalidate();
                 break;
+
+            case WM_GETMINMAXINFO:
+                AllowWiderThanScreen(lParam);
+                break; // not handled: WPF reads the raised limit too
         }
 
         return PopupWndProc(hwnd, msg, wParam, lParam, ref handled);
+    }
+
+    /// <summary>
+    /// Windows limits a window to the width of all displays plus about 20 pixels. A full-width bar
+    /// with its painted shadow is wider than that on a single display, and lost its right end.
+    /// </summary>
+    private static void AllowWiderThanScreen(IntPtr lParam)
+    {
+        var info = Marshal.PtrToStructure<MINMAXINFO>(lParam);
+        info.ptMaxTrackSize.X = Math.Max(info.ptMaxTrackSize.X, short.MaxValue);
+        Marshal.StructureToPtr(info, lParam, false);
+    }
+
+    private const int WM_GETMINMAXINFO = 0x0024;
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct MINMAXINFO
+    {
+        public POINT ptReserved;
+        public POINT ptMaxSize;
+        public POINT ptMaxPosition;
+        public POINT ptMinTrackSize;
+        public POINT ptMaxTrackSize;
     }
 
     private IntPtr PopupWndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)

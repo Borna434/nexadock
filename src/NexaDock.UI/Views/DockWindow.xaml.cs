@@ -273,6 +273,7 @@ public partial class DockWindow : Window
             _viewModel.Dispose(); // an extra bar's widgets go with it
         }
 
+        QuietMode.Forget(this);
         _glassGuard.Forget(_hwnd);
         _host.RemoveAppBar(_hwnd);
         _card.Close();
@@ -394,16 +395,42 @@ public partial class DockWindow : Window
         Dispatcher.BeginInvoke(Reposition, DispatcherPriority.Background);
     }
 
-    private void UpdateFullscreenState()
+    private bool _showing;
+
+    /// <summary>
+    /// Shows the bar, or keeps it hidden behind a full-screen app. Use this instead of Show(): a
+    /// Hide() while Show() is still running leaves Windows showing the window while WPF considers it
+    /// hidden, and a bar started during a game then stayed on top of it.
+    /// </summary>
+    public void ShowBar()
     {
-        // Never Hide()/Show() while the window is still being created: a Hide during Show leaves
-        // Windows showing the window while WPF considers it hidden (glass without content).
-        if (_monitor is null || UserHidden || !IsLoaded)
+        if (_showing)
         {
             return;
         }
 
-        var hide = _settings.Current.HideInFullscreen && _tracker.IsForegroundFullscreen(_monitor);
+        _showing = true;
+        try
+        {
+            Show();
+        }
+        finally
+        {
+            _showing = false;
+        }
+
+        UpdateFullscreenState();
+    }
+
+    private void UpdateFullscreenState()
+    {
+        if (_monitor is null || UserHidden || _showing || !IsLoaded)
+        {
+            return;
+        }
+
+        var hide = _settings.Current.HideInFullscreen && _tracker.IsCoveredByFullscreen(_monitor);
+        QuietMode.Report(this, hide); // before Show, so the bar never appears with an old clock
         if (hide && IsVisible)
         {
             _fullscreenHidden = true;
@@ -414,12 +441,7 @@ public partial class DockWindow : Window
         {
             _fullscreenHidden = false;
             _logger.LogInformation("Bar shown again: full screen ended.");
-            Show();
-        }
-
-        if (_target.IsMain)
-        {
-            QuietMode.Set(_fullscreenHidden);
+            ShowBar();
         }
     }
 

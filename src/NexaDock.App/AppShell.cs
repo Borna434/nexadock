@@ -35,7 +35,7 @@ public sealed class AppShell : IAppShell
         dock.UserHidden = false;
         if (!dock.IsVisible)
         {
-            dock.Show();
+            dock.ShowBar();
         }
 
         dock.Topmost = false; // re-assert z-order above other topmost windows

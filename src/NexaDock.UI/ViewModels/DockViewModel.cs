@@ -41,6 +41,7 @@ public sealed partial class DockViewModel : ObservableObject, IDisposable
         _settings.Changed += OnSettingsChanged;
         _pulse.Changed += OnPulseChanged;
         Localization.Loc.LanguageChanged += OnLanguageChanged;
+        QuietMode.Changed += OnQuietModeChanged;
         ApplyAppearance(Current);
     }
 
@@ -64,6 +65,17 @@ public sealed partial class DockViewModel : ObservableObject, IDisposable
         {
             w.OnLanguageChanged();
             w.ApplySettings(Current);
+        }
+    }
+
+    private void OnQuietModeChanged(object? sender, EventArgs e)
+    {
+        if (!QuietMode.IsActive)
+        {
+            foreach (var w in Widgets)
+            {
+                w.OnGameEnded();
+            }
         }
     }
 
@@ -313,6 +325,7 @@ public sealed partial class DockViewModel : ObservableObject, IDisposable
         _pulse.Changed -= OnPulseChanged;
         _wallpaper.Changed -= OnWallpaperChanged;
         Localization.Loc.LanguageChanged -= OnLanguageChanged;
+        QuietMode.Changed -= OnQuietModeChanged;
         foreach (var w in Widgets)
         {
             w.Dispose();

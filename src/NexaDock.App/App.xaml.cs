@@ -492,6 +492,14 @@ public partial class App : Application
         hotkey.ClipboardPressed += (_, _) => shell.ToggleClipboard();
         clipboard.SetEnabled(settings.Current.ClipboardHistory);
         hotkey.RegisterClipboard(settings.Current.ClipboardHotkey);
+
+        // The tracker also hides the bar in games and switches profiles, so it runs whether or not
+        // the Apps widget is on a bar.
+        var tracker = _host.Services.GetRequiredService<IWindowTracker>();
+        tracker.Changed += (_, _) => hotkey.SetPaused(tracker.IsFullscreenAppFocused);
+        tracker.ForegroundMoved += (_, _) => hotkey.SetPaused(tracker.IsFullscreenAppFocused);
+        tracker.Start();
+        hotkey.SetPaused(tracker.IsFullscreenAppFocused);
         settings.Changed += (_, args) =>
         {
             if (args.Previous.LauncherHotkey != args.Current.LauncherHotkey)

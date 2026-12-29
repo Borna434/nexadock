@@ -123,6 +123,8 @@ public sealed partial class ControlCenterWidget : WidgetViewModel
         _timer.Start();
     }
 
+    public override void OnGameEnded() => Update();
+
     private void Update()
     {
         var online = _monitor.IsNetworkAvailable();

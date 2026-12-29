@@ -28,6 +28,7 @@ internal static class ClockTicker
             _timer = new DispatcherTimer(DispatcherPriority.Background) { Interval = UntilNextSecond() };
             _timer.Tick += (_, _) => OnTimer();
             _timer.Start();
+            QuietMode.Changed += OnQuietChanged;
         }
     }
 
@@ -38,8 +39,12 @@ internal static class ClockTicker
         {
             _timer?.Stop();
             _timer = null;
+            QuietMode.Changed -= OnQuietChanged;
         }
     }
+
+    /// <summary>The bar is back after a game: show the right time at once, not on the next tick.</summary>
+    private static void OnQuietChanged(object? sender, EventArgs e) => OnTimer();
 
     private static void OnTimer()
     {

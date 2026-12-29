@@ -114,6 +114,7 @@ public sealed partial class CalendarFeed : ObservableObject
         _refresh.Tick += async (_, _) => await RefreshAsync();
         _tick = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromSeconds(30) };
         _tick.Tick += (_, _) => { if (!QuietMode.IsActive) Present(); };
+        QuietMode.Changed += (_, _) => { if (_started && !QuietMode.IsActive) Present(); }; // "in 5 min" from before the game
         SyncGoogleState();
         SyncOutlookState();
         RebuildFeedList();
