@@ -106,14 +106,20 @@
         <Border CornerRadius="{Binding CornerRadius}" Background="{Binding Brushes.InnerGlow}" IsHitTestVisible="False" />
         <Border CornerRadius="{Binding CornerRadius}" Background="{Binding Brushes.Sheen}" IsHitTestVisible="False" />
         <Border CornerRadius="{Binding CornerRadius}" Background="{Binding Brushes.Depth}" IsHitTestVisible="False" />
-        <Border x:Name="PointerLight" CornerRadius="{Binding CornerRadius}" IsHitTestVisible="False" Opacity="0">
-            <Border.Background>
-                <RadialGradientBrush x:Name="PointerLightBrush" Center="0.5,0.15" GradientOrigin="0.5,0.15" RadiusX="0.1" RadiusY="1.4">
-                    <GradientStop x:Name="PointerLightInner" Color="#30FFFFFF" Offset="0" />
-                    <GradientStop x:Name="PointerLightOuter" Color="#00FFFFFF" Offset="1" />
-                </RadialGradientBrush>
-            </Border.Background>
-        </Border>
+        <!-- A small element that moves: a light painted across the whole bar redrew all of it on every mouse move. -->
+        <Grid x:Name="PointerLightHost" IsHitTestVisible="False" SizeChanged="OnPointerLightHostSizeChanged">
+            <Border x:Name="PointerLight" Width="300" HorizontalAlignment="Left" Opacity="0">
+                <Border.RenderTransform>
+                    <TranslateTransform x:Name="PointerLightShift" />
+                </Border.RenderTransform>
+                <Border.Background>
+                    <RadialGradientBrush Center="0.5,0.15" GradientOrigin="0.5,0.15" RadiusX="0.5" RadiusY="1.4">
+                        <GradientStop x:Name="PointerLightInner" Color="#30FFFFFF" Offset="0" />
+                        <GradientStop x:Name="PointerLightOuter" Color="#00FFFFFF" Offset="1" />
+                    </RadialGradientBrush>
+                </Border.Background>
+            </Border>
+        </Grid>
         <!-- Liquid refraction (opt-in): what lies just beyond the edge, mirrored and squeezed into the rim. -->
         <Border x:Name="RefractionRim" Height="8" VerticalAlignment="Top" IsHitTestVisible="False" Visibility="Collapsed" Opacity="0.35"
                 CornerRadius="{Binding CornerRadius}">

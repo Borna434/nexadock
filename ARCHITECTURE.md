@@ -78,6 +78,15 @@ On build 22621 and newer:
 
 The fallback is a per-pixel-transparent window with a stronger tint and a painted shadow.
 
+WPF draws on the processor (`RenderOptions.ProcessRenderMode`, set first thing in `App.OnStartup`).
+A game keeps the graphics card full even from the background, and hardware-drawn WPF windows then
+waited 1 to 6 seconds for a frame. Measured on the real bar next to such a game, with the pointer
+sweeping over it: 0.6 new images a second before, more than 40 now, for about half of one core (idle:
+0.3 to 2 %). So keep what is redrawn small:
+
+- Move or fade a small element instead of changing a brush that spans the bar.
+- Keep effects (`DropShadowEffect`) on their own plate, never around content.
+
 ## Interaction model (DockWindow)
 
 - **Tiles** sit in `BarPanel`, a horizontal panel where flexible spaces share the leftover width.
@@ -304,7 +313,7 @@ used to leave an empty glass window.
   - a specular hairline
   - lens depth (a darker lower inner edge)
   - diagonal edge light on the floating bar and on tiles
-- **Pointer light:** a radial light that follows the pointer while it is over the bar.
+- **Pointer light:** a radial light that follows the pointer while it is over the bar. It is a 300 DIP wide element that moves, clipped to the bar, so only that part is redrawn.
 - **Refraction (opt-in, `LiquidRefraction`):**
   - Ten times a second `ScreenStripCapture` BitBlts the 16-pixel strip just beyond the inner edge. It never captures the bar itself, so the bar stays visible in screenshots.
   - The strip is shown mirrored and squeezed into the rim.

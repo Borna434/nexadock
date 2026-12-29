@@ -43,6 +43,11 @@ public partial class App : Application
     {
         base.OnStartup(e);
 
+        // Draw on the processor, not the graphics card. A game keeps the card busy even from the
+        // background, and every WPF frame then waits seconds for its turn: the bar froze. The bar is
+        // small and draws nothing while idle. Must be set before the first window.
+        System.Windows.Media.RenderOptions.ProcessRenderMode = System.Windows.Interop.RenderMode.SoftwareOnly;
+
         // Restart (after a restore or an update): wait until the previous instance has gone.
         var waitIndex = Array.FindIndex(e.Args, a => string.Equals(a, "--wait-for", StringComparison.OrdinalIgnoreCase));
         if (waitIndex >= 0 && waitIndex + 1 < e.Args.Length && int.TryParse(e.Args[waitIndex + 1], out var previousPid))

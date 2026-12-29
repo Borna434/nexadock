@@ -296,6 +296,7 @@ public partial class DockWindow : Window
         var light = _viewModel.Brushes.LightColor;
         PointerLightInner.Color = GlassBrushes.WithAlpha(light, _viewModel.IsDarkTheme ? 0.07 : 0.22);
         PointerLightOuter.Color = GlassBrushes.WithAlpha(light, 0);
+        ClipPointerLight();
         _preview.ApplyChrome(_viewModel.IsDarkTheme);
 
         if (_hwnd != IntPtr.Zero && _viewModel.Backdrop == BackdropKind.NativeAcrylic && _lastFlush != _viewModel.IsFlush)
@@ -1444,16 +1445,23 @@ public partial class DockWindow : Window
             return;
         }
 
-        var x = Math.Clamp(e.GetPosition(Root).X / width, 0, 1);
-        var center = new Point(x, 0.15);
-        PointerLightBrush.Center = center;
-        PointerLightBrush.GradientOrigin = center;
-        PointerLightBrush.RadiusX = Math.Min(0.5, 150 / width);
+        PointerLightShift.X = Math.Clamp(e.GetPosition(Root).X, 0, width) - PointerLight.Width / 2;
         if (PointerLight.Opacity < 1 && !_pointerLightShown)
         {
             _pointerLightShown = true;
             FadePointerLight(1);
         }
+    }
+
+    private void OnPointerLightHostSizeChanged(object sender, SizeChangedEventArgs e) => ClipPointerLight();
+
+    /// <summary>Keeps the light inside the bar, also at its rounded corners.</summary>
+    private void ClipPointerLight()
+    {
+        var radius = _viewModel.CornerRadius.TopLeft;
+        var clip = new RectangleGeometry(new Rect(PointerLightHost.RenderSize), radius, radius);
+        clip.Freeze();
+        PointerLightHost.Clip = clip;
     }
 
     private bool _pointerLightShown;
