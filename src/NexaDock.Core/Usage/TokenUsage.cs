@@ -1,8 +1,8 @@
 namespace NexaDock.Core.Usage;
 
-/// <summary>One model response recorded by Claude Code on this PC.</summary>
-/// <param name="Key">Deduplication key (message id + request id): Claude Code logs a response in several lines.</param>
-public sealed record ClaudeUsageEntry(
+/// <summary>One model response recorded in an AI app's logs on this PC.</summary>
+/// <param name="Key">Deduplication key: a response may be logged in several lines.</param>
+public sealed record TokenUsageEntry(
     DateTimeOffset Timestamp,
     string Model,
     long InputTokens,
@@ -15,7 +15,7 @@ public sealed record ClaudeUsageEntry(
     public long Tokens => InputTokens + OutputTokens + CacheCreationTokens;
 }
 
-/// <summary>A Claude usage session window (5 hours from the hour of its first message).</summary>
+/// <summary>A usage session window (5 hours from its first message).</summary>
 public sealed record UsageBlock(
     DateTimeOffset Start,
     DateTimeOffset End,
@@ -30,7 +30,7 @@ public sealed record DayUsage(DateOnly Day, long Tokens, int Messages);
 
 public sealed record ModelUsage(string Model, long Tokens, int Messages);
 
-public sealed record ClaudeUsageSummary(
+public sealed record TokenUsageSummary(
     bool LogsFound,
     UsageBlock? ActiveBlock,
     long TodayTokens,
@@ -45,18 +45,18 @@ public sealed record ClaudeUsageSummary(
     public double? ActiveShareOfRecord =>
         ActiveBlock is { } b && LargestBlockTokens > 0 ? Math.Min(100, 100.0 * b.Tokens / LargestBlockTokens) : null;
 
-    public static ClaudeUsageSummary Empty(bool logsFound) =>
+    public static TokenUsageSummary Empty(bool logsFound) =>
         new(logsFound, null, 0, 0, 0, [], [], 0, null);
 }
 
-/// <summary>Reads Claude Code usage from local logs (implemented in Infrastructure).</summary>
-public interface IClaudeUsageSource
+/// <summary>Reads token usage from an AI app's local logs (implemented in Infrastructure).</summary>
+public interface ITokenUsageSource
 {
-    /// <summary>True when at least one Claude Code log folder exists.</summary>
+    /// <summary>True when at least one log folder exists.</summary>
     bool LogsFound { get; }
 
     /// <summary>Recent entries (deduplicated), oldest first. Reads incrementally; may be slow on first call.</summary>
-    IReadOnlyList<ClaudeUsageEntry> ReadRecent();
+    IReadOnlyList<TokenUsageEntry> ReadRecent();
 }
 
 /// <summary>
@@ -64,11 +64,11 @@ public interface IClaudeUsageSource
 /// and resets exactly five hours later (first message 12:20 → resets at 17:20, as Claude itself
 /// reports); a message after the reset starts a new window.
 /// </summary>
-public static class ClaudeUsageCalculator
+public static class TokenUsageCalculator
 {
     public static readonly TimeSpan BlockLength = TimeSpan.FromHours(5);
 
-    public static IReadOnlyList<UsageBlock> Blocks(IEnumerable<ClaudeUsageEntry> entries, DateTimeOffset now)
+    public static IReadOnlyList<UsageBlock> Blocks(IEnumerable<TokenUsageEntry> entries, DateTimeOffset now)
     {
         var blocks = new List<UsageBlock>();
         DateTimeOffset start = default, end = default, last = default;
@@ -111,11 +111,11 @@ public static class ClaudeUsageCalculator
     public static DateTimeOffset ResetAfter(DateTimeOffset firstMessage) =>
         firstMessage.ToUniversalTime() + BlockLength;
 
-    public static ClaudeUsageSummary Summarize(IReadOnlyList<ClaudeUsageEntry> entries, DateTimeOffset now, TimeZoneInfo zone, bool logsFound = true)
+    public static TokenUsageSummary Summarize(IReadOnlyList<TokenUsageEntry> entries, DateTimeOffset now, TimeZoneInfo zone, bool logsFound = true)
     {
         if (entries.Count == 0)
         {
-            return ClaudeUsageSummary.Empty(logsFound);
+            return TokenUsageSummary.Empty(logsFound);
         }
 
         var blocks = Blocks(entries, now);
@@ -143,7 +143,7 @@ public static class ClaudeUsageCalculator
             .ToList();
 
         var todayUsage = byDay.GetValueOrDefault(today);
-        return new ClaudeUsageSummary(
+        return new TokenUsageSummary(
             logsFound,
             active,
             todayUsage.Tokens,

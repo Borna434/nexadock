@@ -89,25 +89,7 @@ public sealed class StorageNetworkMonitor : IStorageNetworkMonitor
         return list.OrderByDescending(d => d.IsSystem).ThenBy(d => d.Name).ToList();
     }
 
-    public RecycleBinState GetRecycleBin()
-    {
-        var info = new SHQUERYRBINFO { cbSize = Marshal.SizeOf<SHQUERYRBINFO>() };
-        return SHQueryRecycleBin(null, ref info) == 0 ? new RecycleBinState(info.i64NumItems, info.i64Size) : new RecycleBinState(0, 0);
-    }
-
-    public void OpenRecycleBin() => Open("shell:RecycleBinFolder");
-
     public void OpenThisPc() => Open("shell:MyComputerFolder");
-
-    public void EmptyRecycleBin()
-    {
-        // No SHERB_NOCONFIRMATION: Windows asks the user before anything is deleted.
-        var hr = SHEmptyRecycleBin(IntPtr.Zero, null, 0);
-        if (hr != 0 && hr != unchecked((int)0x8000FFFF)) // E_UNEXPECTED = bin already empty
-        {
-            _logger.LogInformation("Empty Recycle Bin returned 0x{Hr:X8}.", hr);
-        }
-    }
 
     private void Open(string target)
     {
@@ -121,18 +103,4 @@ public sealed class StorageNetworkMonitor : IStorageNetworkMonitor
             _logger.LogWarning(ex, "Could not open {Target}.", target);
         }
     }
-
-    [StructLayout(LayoutKind.Sequential, Pack = 4)]
-    private struct SHQUERYRBINFO
-    {
-        public int cbSize;
-        public long i64Size;
-        public long i64NumItems;
-    }
-
-    [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
-    private static extern int SHQueryRecycleBin(string? pszRootPath, ref SHQUERYRBINFO pSHQueryRBInfo);
-
-    [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
-    private static extern int SHEmptyRecycleBin(IntPtr hwnd, string? pszRootPath, uint dwFlags);
 }

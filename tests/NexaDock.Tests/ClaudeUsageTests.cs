@@ -4,18 +4,18 @@ using NexaDock.Infrastructure.Usage;
 
 namespace NexaDock.Tests;
 
-public class ClaudeUsageCalculatorTests
+public class TokenUsageCalculatorTests
 {
     private static readonly DateTimeOffset Day = new(2026, 11, 23, 0, 0, 0, TimeSpan.Zero);
 
-    private static ClaudeUsageEntry E(double hours, long tokens = 100, string model = "claude-opus-5-5") =>
+    private static TokenUsageEntry E(double hours, long tokens = 100, string model = "claude-opus-5-5") =>
         new(Day.AddSeconds(Math.Round(hours * 3600)), model, tokens / 2, tokens / 2, 0, 1000, Guid.NewGuid().ToString());
 
     [Fact]
     public void Window_resets_exactly_five_hours_after_the_first_message()
     {
         // As Claude reports it: first message 12:20 → "resets at 17:20".
-        var blocks = ClaudeUsageCalculator.Blocks([E(12 + 20 / 60.0), E(14), E(17.3)], Day.AddHours(17.3));
+        var blocks = TokenUsageCalculator.Blocks([E(12 + 20 / 60.0), E(14), E(17.3)], Day.AddHours(17.3));
 
         var b = Assert.Single(blocks);
         Assert.Equal(Day.AddHours(12).AddMinutes(20), b.Start);
@@ -27,15 +27,15 @@ public class ClaudeUsageCalculatorTests
     [Fact]
     public void Reset_is_not_rounded()
     {
-        Assert.Equal(Day.AddHours(14), ClaudeUsageCalculator.ResetAfter(Day.AddHours(9)));
-        Assert.Equal(Day.AddHours(14.5), ClaudeUsageCalculator.ResetAfter(Day.AddHours(9.5)));
+        Assert.Equal(Day.AddHours(14), TokenUsageCalculator.ResetAfter(Day.AddHours(9)));
+        Assert.Equal(Day.AddHours(14.5), TokenUsageCalculator.ResetAfter(Day.AddHours(9.5)));
     }
 
     [Fact]
     public void Message_after_the_window_starts_a_new_block()
     {
         // First window 09:30 → resets 14:30; 14:10 still belongs to it, 14:40 opens the next one.
-        var blocks = ClaudeUsageCalculator.Blocks([E(9.5), E(14 + 10 / 60.0), E(14 + 40 / 60.0)], Day.AddHours(15.2));
+        var blocks = TokenUsageCalculator.Blocks([E(9.5), E(14 + 10 / 60.0), E(14 + 40 / 60.0)], Day.AddHours(15.2));
 
         Assert.Equal(2, blocks.Count);
         Assert.Equal(2, blocks[0].Messages);
@@ -54,7 +54,7 @@ public class ClaudeUsageCalculatorTests
             E(10, 1000), E(11, 1000), E(12, 500),
         };
 
-        var s = ClaudeUsageCalculator.Summarize(entries, Day.AddHours(12.5), TimeZoneInfo.Utc);
+        var s = TokenUsageCalculator.Summarize(entries, Day.AddHours(12.5), TimeZoneInfo.Utc);
 
         Assert.NotNull(s.ActiveBlock);
         Assert.Equal(2500, s.ActiveBlock!.Tokens);
@@ -70,7 +70,7 @@ public class ClaudeUsageCalculatorTests
 
     [Fact]
     public void No_entries_gives_an_empty_summary() =>
-        Assert.Null(ClaudeUsageCalculator.Summarize([], Day, TimeZoneInfo.Utc).ActiveBlock);
+        Assert.Null(TokenUsageCalculator.Summarize([], Day, TimeZoneInfo.Utc).ActiveBlock);
 
     [Theory]
     [InlineData("claude-opus-5-5", "Opus 5.5")]
@@ -78,11 +78,11 @@ public class ClaudeUsageCalculatorTests
     [InlineData("claude-haiku", "Haiku")]
     [InlineData("gpt-x", "gpt-x")]
     public void Model_names_are_prettified(string raw, string expected) =>
-        Assert.Equal(expected, ClaudeUsageCalculator.PrettyModel(raw));
+        Assert.Equal(expected, TokenUsageCalculator.PrettyModel(raw));
 
     [Fact]
     public void Compact_numbers() =>
-        Assert.Equal(["950", "1.2K", "3.4M"], new[] { 950L, 1234, 3_400_000 }.Select(v => ClaudeUsageCalculator.Compact(v, CultureInfo.InvariantCulture)));
+        Assert.Equal(["950", "1.2K", "3.4M"], new[] { 950L, 1234, 3_400_000 }.Select(v => TokenUsageCalculator.Compact(v, CultureInfo.InvariantCulture)));
 }
 
 public sealed class ClaudeLogReaderTests : IDisposable

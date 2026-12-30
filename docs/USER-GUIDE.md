@@ -48,6 +48,20 @@ Settings › **Widgets** (or the gear in the widget's card) sets what the tile s
 graphics card, graphics card temperature. The card always shows everything. The processor temperature
 is missing on purpose: Windows does not give it to apps without a special driver.
 
+### AI Usage
+
+Shows how much of your AI plan is used and when it resets. It uses the apps you are already signed in to
+on this PC: **Claude Code**, **Codex** (for ChatGPT), **GitHub Copilot**, **Cursor** and **Grok**. With more
+than one, click the tab of the service the bar should show.
+
+For ChatGPT, install Codex and sign in with your ChatGPT account; the widget shows the Codex limits of
+your plan. If it says the sign-in expired, open Codex once.
+
+### Background apps
+
+Click **^** to see the icons of apps running in the background. A right-click opens the app's own
+commands in NexaDock's look. A few apps draw menus that can't be read; those open as the app made them.
+
 ### Which devices show their battery
 
 Add **Device Battery** in Settings › Widgets › **Manage widgets…**. It finds:

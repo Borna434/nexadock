@@ -47,16 +47,6 @@ public class BackgroundWorkTests
             return [];
         }
 
-        public RecycleBinState GetRecycleBin() => new(0, 0);
-
-        public void OpenRecycleBin()
-        {
-        }
-
-        public void EmptyRecycleBin()
-        {
-        }
-
         public void OpenThisPc()
         {
         }

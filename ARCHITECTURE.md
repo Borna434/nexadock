@@ -141,11 +141,13 @@ The taskbar is restored in each of these cases:
 | `IKeyValueStore` | `SqliteSettingsStore` | Local widget content (to-dos, notes) under `data.*` keys in the same database |
 | `IAudioService` | `CoreAudioService` | Default speaker volume and mute, microphone mute (Core Audio COM) |
 | `ISpeedTest` | `CloudflareSpeedTest` | Internet speed on request, four HTTP/1.1 connections to speed.cloudflare.com; `SpeedTestCenter` runs one at a time and stops it for games |
-| `IStorageNetworkMonitor` | `StorageNetworkMonitor` | Network byte counters, fixed drives, Recycle Bin (`SHQueryRecycleBin`, `SHEmptyRecycleBin` with the Windows confirmation) |
+| `IStorageNetworkMonitor` | `StorageNetworkMonitor` | Network byte counters, fixed drives |
 | `IKeyboardLayoutService` | `KeyboardLayoutService` | Layout of the window in front; switching via `WM_INPUTLANGCHANGEREQUEST` |
 | `IRadioService` | `WinRtRadioService` | Wi-Fi and Bluetooth through `Windows.Devices.Radios` |
 | `IBrightnessService` | `BrightnessService` | WMI (laptop panels) and DDC/CI through dxva2 (external monitors), always off the UI thread |
-| `IGpuMonitor` | `GpuMonitor` | Load of the busiest engine and temperature of the main graphics card from the graphics kernel (`D3DKMTQueryStatistics`, `D3DKMTQueryAdapterInfo`), read off the UI thread and only while something shows it |
+| `IGpuMonitor` | `GpuMonitor` | Load of the busiest engine and temperature of the main graphics card from the graphics kernel (`D3DKMTQueryStatistics`, `D3DKMTQueryAdapterInfo`), read off the UI thread and only while something shows it. `GpuProcessCounters` adds the busiest apps from the "GPU Engine" performance counters (`Core/Devices/GpuEngines.cs`: per app its busiest engine, as in Task Manager), only while the System card is open |
+| `IAiService` (one per service) | `ClaudeService`, `ChatGptService`, `CopilotService`, `CursorService`, `GrokService` | Plan limits and, where there are logs, tokens. See [AI usage](#ai-usage) |
+| `ITrayMenuReader` | `TrayMenuReader` | Reads the menus background apps open for their icons and presses the chosen item. See [Notification icons](#notification-icons) |
 | `IPeripheralBatteryService` | `PeripheralBatteries` = `HeadsetBatteryService` (dongles in `Core/Devices/Headsets.cs`) + `RazerBatteryService` (`Core/Devices/Razer.cs`) + `BluetoothBatteryService` (the level Windows keeps for connected devices) + `ControllerBatteryService` (XInput) + `LogitechBatteryService` + `SteelSeriesBatteryService` + `AirPodsBatteryService` (passive BLE listen for Apple proximity-pairing broadcasts, only while AirPods are paired; parsing in `Core/Devices/AirPods.cs`) (Arctis 7+ family, request 0xB0 on page 0xFFC0, parsing in `Core/Devices/SteelSeries.cs`); shared HID access in `HidDevices.cs`; | Logitech HID++ 2.0 over the receiver's or device's vendor HID collection (battery features 0x1004/0x1000/0x1001); found devices are cached, protocol parsing in `Core/Devices/HidPp.cs` |
 
 `ISystemMonitor.Sample()` returns a cached snapshot for 1.5 s. Both Pulse and the CPU widget
@@ -207,8 +209,13 @@ than clipping them.
 
 ## Phase 3.5 additions
 
-### Claude usage
+### AI usage
 
+- **Services (`Infrastructure/Usage`):** each `IAiService` says whether its app is on this PC, reads
+  its limits, and reads token history from logs if the app keeps any (Claude Code, Codex).
+  - `LimitsFetcher` asks at most every 3 minutes, backs off after errors, follows no redirects and
+    keeps no cookies. Sign-ins of other apps are only read; Claude's alone is renewed.
+  - `ChatGptService` falls back to the limits Codex wrote in its session logs (up to 7 days old).
 - **Reading (`Infrastructure/Usage/ClaudeLogReader`):**
   - Reads Claude Code's session logs under `CLAUDE_CONFIG_DIR`, `~/.claude/projects` and
     `~/.config/claude/projects`.
@@ -218,15 +225,15 @@ than clipping them.
   - A response logged in several lines is deduplicated by message id and request id, keeping the
     last line.
   - Entries older than 35 days are dropped.
-- **Calculating (`Core/Usage/ClaudeUsageCalculator`):**
+- **Calculating (`Core/Usage/TokenUsageCalculator`):**
   - Builds 5-hour windows like Claude: a window opens with its first message and resets five hours
     later, rounded up to the next full hour (21:28 → 03:00). A message after the reset opens a new one.
   - Also produces today, the last seven days (local time zone), models, and the busiest window of
     the last 30 days.
   - "Tokens" means input, output and cache writes; cache reads are shown separately.
-- **Widget (`ClaudeWidget`):** refreshes every 30 s on a background thread.
-  - The tile ring shows how far into the window you are.
-  - The card compares the window with your own busiest window, because plan limits are not public.
+- **Widget (`AiUsageWidget`, type ID still `claude` so saved bars keep it):** refreshes every 30 s on a
+  background thread. Only the service whose tab is chosen is read (`data.ai.service`).
+  - Without live limits the card compares the window with your own busiest window.
 
 ### Overflow
 
@@ -307,6 +314,12 @@ used to leave an empty glass window.
   - Its own `Shell_TrayWnd` stays first in z-order so `Shell_NotifyIcon` reaches it.
   - Windows keeps its own copy of every icon, so nothing is lost if NexaDock stops.
 - **Input:** `TrayIconButton` forwards hover, clicks and right-clicks to the owning app. It sets the icon's screen rectangle and allows the app to take the foreground.
+- **Menus (`TrayMenuReader`, `GlassMenu`):** a menu the app opens is moved off screen, read and cancelled; the bar shows the same texts in `MenuStyles.xaml`, which its own menus use too.
+  - Windows menus (`#32768`) are read from the menu itself, menus an app draws (Electron, WinForms, WPF) through UI Automation.
+  - Choosing an item opens the app's menu again out of sight, finds the item by its text and presses it there. Nothing is pressed unless that exact item is selected; otherwise the app's menu comes back on screen.
+  - A menu that ignores the request to close (Steam's) closes when the bar takes the focus.
+  - A menu with a line that can't be read stays as the app made it. Left clicks take over Windows menus only.
+  - The reader looks for a menu for at most 1.2 s after a click and does nothing the rest of the time.
 - **App bar messages.** `SHAppBarMessage` talks to the first `Shell_TrayWnd`, which is ours while icons are hosted, and Windows ignores app bar messages that loop back into the sending process. So that the reservation still reaches Windows:
   - For each app bar call, our tray window steps below Explorer's and is raised again afterwards.
   - Positions are sent only when they change.
@@ -370,7 +383,8 @@ used to leave an empty glass window.
 - **Pulse rules:** battery, storage and CPU thresholds.
 - **Timers:** Pomodoro cycle with long breaks, pause, countdown, stopwatch laps (with a fake TimeProvider).
 - **Local data:** key/value persistence next to settings.
-- **Claude usage:** 5-hour windows, summary, model names, compact numbers; log parsing, deduplication, incremental reads of partly written lines, retention.
+- **AI usage:** 5-hour windows, summary, model names, compact numbers; log parsing, deduplication, incremental reads of partly written lines, retention; each service with made-up answers, and that a sign-in goes only to its own host.
+- **Menus of background apps:** texts, access keys, finding a command again, nested submenus.
 - **Localization:** both languages complete, placeholders match, and every key used in the source exists.
 - **Bar layout:** centred apps for any width, both edges, a long side, overflow from the outer ends.
 - **Widget arrangement:** the old layout, idempotence, insert positions, the default layout.

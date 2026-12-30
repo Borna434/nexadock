@@ -415,6 +415,15 @@ public sealed record GpuSnapshot(bool IsAvailable, double? LoadPercent, double? 
 public interface IGpuMonitor
 {
     GpuSnapshot Sample();
+
+    /// <summary>
+    /// The apps that kept the graphics card busiest since the previous call; empty on the first one.
+    /// Takes tens of milliseconds: never on the UI thread.
+    /// </summary>
+    IReadOnlyList<ProcessUsage> TopProcesses(int count);
+
+    /// <summary>Lets go of what <see cref="TopProcesses"/> keeps between calls.</summary>
+    void StopProcesses();
 }
 
 public interface ISystemMonitor
@@ -653,21 +662,12 @@ public sealed record NetworkTotals(long BytesReceived, long BytesSent, string Ad
 
 public sealed record DriveUsage(string Name, string Label, ulong FreeBytes, ulong TotalBytes, bool IsSystem);
 
-public sealed record RecycleBinState(long Items, long Bytes);
-
-/// <summary>Network counters, drives and the Recycle Bin.</summary>
+/// <summary>Network counters and drives.</summary>
 public interface IStorageNetworkMonitor
 {
     NetworkTotals GetNetworkTotals();
 
     IReadOnlyList<DriveUsage> GetDrives();
-
-    RecycleBinState GetRecycleBin();
-
-    void OpenRecycleBin();
-
-    /// <summary>Empties the bin. Windows shows its own confirmation first.</summary>
-    void EmptyRecycleBin();
 
     void OpenThisPc();
 }

@@ -9,6 +9,7 @@ using System.Windows.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Microsoft.Extensions.Logging;
 using NexaDock.Core.Abstractions;
+using NexaDock.Core.Tray;
 using ManagedShell.WindowsTray;
 using MsNotifyIcon = ManagedShell.WindowsTray.NotifyIcon;
 using MsRect = ManagedShell.Interop.NativeMethods.Rect;
@@ -56,6 +57,18 @@ public sealed partial class TrayIconItem : ObservableObject
 
     public void MouseDown(MouseButton button) => Source.IconMouseDown(button, CursorParam(), (int)GetDoubleClickTime());
 
+    /// <summary>The window that owns the icon and gets its clicks.</summary>
+    internal IntPtr Window => Source.HWnd;
+
+    /// <summary>A whole click, for opening the app's menu a second time.</summary>
+    internal void Click(MouseButton button)
+    {
+        MouseDown(button);
+        MouseUp(button);
+    }
+
+    internal static TimeSpan DoubleClickTime => TimeSpan.FromMilliseconds(GetDoubleClickTime());
+
     public void MouseUp(MouseButton button)
     {
         // The app usually brings a window or menu to the front; it may do so because we received
@@ -94,6 +107,13 @@ public sealed partial class TrayIconItem : ObservableObject
     private static extern bool AllowSetForegroundWindow(uint processId);
 }
 
+/// <summary>A menu an app opened for its icon.</summary>
+/// <param name="ClickedAt">Milliseconds since Windows started.</param>
+/// <param name="FocusBefore">The window that had the focus before the click; apps take it to open their menu.</param>
+/// <param name="Source">The window (bar or card) whose icon was clicked.</param>
+public sealed record TrayMenuOpened(
+    TrayIconItem Item, MouseButton Button, long ClickedAt, IntPtr FocusBefore, IReadOnlyList<TrayMenuItem> Items, System.Windows.Window? Source);
+
 /// <summary>
 /// Hosts the notification area (icons of background apps such as Discord or Steam) through
 /// ManagedShell, the library behind RetroBar. Started when a Tray widget is on the bar, stopped
@@ -104,8 +124,29 @@ public sealed partial class TrayIconHost : ObservableObject, IDisposable
 {
     private const string PinnedKey = "tray.pinned";
 
+    [DllImport("user32.dll")]
+    private static extern IntPtr GetForegroundWindow();
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern IntPtr FindWindowEx(IntPtr parent, IntPtr childAfter, string className, string? windowName);
+
+    [DllImport("user32.dll")]
+    private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint processId);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool SetWindowPos(IntPtr hWnd, IntPtr insertAfter, int x, int y, int width, int height, uint flags);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern uint RegisterWindowMessage(string name);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool SendNotifyMessage(IntPtr hWnd, uint message, IntPtr wParam, IntPtr lParam);
+
     private readonly IKeyValueStore _store;
     private readonly ILogger<TrayIconHost> _logger;
+    private readonly ITrayMenuReader _menus;
     private readonly Dictionary<MsNotifyIcon, TrayIconItem> _items = [];
     private readonly string? _ownPath = Environment.ProcessPath;
     private TrayService? _trayService;
@@ -113,9 +154,10 @@ public sealed partial class TrayIconHost : ObservableObject, IDisposable
     private int _users;
     private int _loggedCount = -1;
 
-    public TrayIconHost(IKeyValueStore store, ILogger<TrayIconHost> logger)
+    public TrayIconHost(IKeyValueStore store, ITrayMenuReader menus, ILogger<TrayIconHost> logger)
     {
         _store = store;
+        _menus = menus;
         _logger = logger;
     }
 
@@ -177,6 +219,7 @@ public sealed partial class TrayIconHost : ObservableObject, IDisposable
             IsAvailable = !_area.IsFailed;
             Rebuild();
             _logger.LogInformation("Notification area hosted ({Count} icons).", All.Count);
+            _ = AskAgainIfNobodyAnsweredAsync(_area);
         }
         catch (Exception ex)
         {
@@ -184,6 +227,47 @@ public sealed partial class TrayIconHost : ObservableObject, IDisposable
             IsAvailable = false;
             Stop();
         }
+    }
+
+    /// <summary>
+    /// Apps add their icon once, when a new taskbar announces itself. If another window was in front
+    /// of our tray window at that moment, all icons went there and would stay missing until each app
+    /// restarts, so the announcement is repeated.
+    /// </summary>
+    private async Task AskAgainIfNobodyAnsweredAsync(NotificationArea area)
+    {
+        for (var attempt = 1; attempt <= 3; attempt++)
+        {
+            await Task.Delay(TimeSpan.FromSeconds(attempt));
+            if (_area != area || area.IsFailed || All.Count > 0)
+            {
+                return;
+            }
+
+            var own = FindOwnTrayWindow();
+            if (own == IntPtr.Zero)
+            {
+                return;
+            }
+
+            _logger.LogInformation("No app has added its notification icon; asking again ({Attempt}).", attempt);
+            SetWindowPos(own, new IntPtr(-1) /* HWND_TOPMOST */, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010 /* size, place and focus unchanged */);
+            SendNotifyMessage(new IntPtr(0xFFFF) /* every window */, RegisterWindowMessage("TaskbarCreated"), IntPtr.Zero, IntPtr.Zero);
+        }
+    }
+
+    private static IntPtr FindOwnTrayWindow()
+    {
+        var window = IntPtr.Zero;
+        while ((window = FindWindowEx(IntPtr.Zero, window, "Shell_TrayWnd", null)) != IntPtr.Zero)
+        {
+            if (GetWindowThreadProcessId(window, out var process) != 0 && process == (uint)Environment.ProcessId)
+            {
+                return window;
+            }
+        }
+
+        return IntPtr.Zero;
     }
 
     public void Detach()
@@ -202,6 +286,45 @@ public sealed partial class TrayIconHost : ObservableObject, IDisposable
             edge = top_edge ? ManagedShell.Interop.NativeMethods.ABEdge.ABE_TOP : ManagedShell.Interop.NativeMethods.ABEdge.ABE_BOTTOM,
             rc = new MsRect(left, top, right, bottom),
         });
+    }
+
+    // ---- The apps' menus -----------------------------------------------------------------------
+
+    /// <summary>Raised when an app opened a menu for its icon and the bar is to show it.</summary>
+    public event EventHandler<TrayMenuOpened>? MenuOpened;
+
+    /// <summary>Passes the release of a mouse button on; a menu the app opens is shown by the bar.</summary>
+    public async Task ReleaseAsync(TrayIconItem item, MouseButton button, System.Windows.Window? source)
+    {
+        var focus = GetForegroundWindow();
+        var clicked = Environment.TickCount64;
+        var items = await _menus.ReadAsync(item.Window, () => item.MouseUp(button), menusOnly: button == MouseButton.Left,
+            takeFocus: source is null ? null : () => source.Dispatcher.Invoke(() =>
+                Views.DockWindow.ForceForeground(new System.Windows.Interop.WindowInteropHelper(source).Handle)));
+        if (items is not null)
+        {
+            MenuOpened?.Invoke(this, new TrayMenuOpened(item, button, clicked, focus, items, source));
+        }
+    }
+
+    /// <summary>Runs a command of an app's menu, or opens the app's own menu if a part of it could not be read.</summary>
+    public async Task ChooseAsync(TrayMenuOpened menu, IReadOnlyList<TrayMenuStep>? path)
+    {
+        // A second left click right after the first would reach the app as a double click.
+        var wait = TrayIconItem.DoubleClickTime.TotalMilliseconds + 50 - (Environment.TickCount64 - menu.ClickedAt);
+        if (menu.Button == MouseButton.Left && wait > 0)
+        {
+            await Task.Delay((int)wait);
+        }
+
+        if (path is null)
+        {
+            menu.Item.Click(menu.Button);
+        }
+        else if (!await _menus.ChooseAsync(menu.Item.Window, () => menu.Item.Click(menu.Button), menu.Button == MouseButton.Left, path))
+        {
+            _logger.LogInformation("A command of a background app could not be run from the bar; its own menu was opened.");
+        }
     }
 
     public void TogglePin(TrayIconItem item)

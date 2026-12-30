@@ -640,6 +640,9 @@ public sealed partial class NoteBookModel : ObservableObject
             IsDeleteArmed = false;
         };
 
+        _forget = new DispatcherTimer { Interval = TimeSpan.FromSeconds(8) };
+        _forget.Tick += (_, _) => ForgetRemovedImage();
+
         var state = NoteBook.Load(_store.Get(StoreKey), _store.Get(LegacyKey));
         foreach (var note in state.Notes)
         {
@@ -659,6 +662,12 @@ public sealed partial class NoteBookModel : ObservableObject
     [ObservableProperty] private NoteTab _active = null!;
     [ObservableProperty] private string _preview = string.Empty;
     [ObservableProperty] private bool _isDeleteArmed;
+
+    /// <summary>A picture was just deleted: the card offers to bring it back for a few seconds.</summary>
+    [ObservableProperty] private bool _canRestoreImage;
+
+    private readonly DispatcherTimer _forget;
+    private (NoteTab Note, NoteImageRow Image, int Index)? _removed;
 
     /// <summary>"+2" on the tile when there are more notes than the one shown.</summary>
     public string CountText => Notes.Count > 1 ? $"+{Notes.Count - 1}" : string.Empty;
@@ -756,16 +765,56 @@ public sealed partial class NoteBookModel : ObservableObject
         }
     }
 
+    /// <summary>Takes a picture out at once; its file goes only when it can no longer be brought back.</summary>
     [RelayCommand]
     private void RemoveImage(NoteImageRow? image)
     {
-        if (image is null || !Active.Images.Remove(image))
+        var note = Active;
+        var index = image is null ? -1 : note.Images.IndexOf(image);
+        if (index < 0)
         {
             return;
         }
 
-        TryDelete(image.Path);
+        ForgetRemovedImage();
+        note.Images.RemoveAt(index);
+        _removed = (note, image!, index);
+        CanRestoreImage = true;
+        _forget.Start();
         Changed();
+    }
+
+    [RelayCommand]
+    private void RestoreImage()
+    {
+        if (_removed is not { } r)
+        {
+            return;
+        }
+
+        _forget.Stop();
+        _removed = null;
+        CanRestoreImage = false;
+        if (Notes.Contains(r.Note))
+        {
+            r.Note.Images.Insert(Math.Min(r.Index, r.Note.Images.Count), r.Image);
+            Select(r.Note);
+        }
+        else
+        {
+            TryDelete(r.Image.Path); // the whole note was deleted meanwhile
+        }
+    }
+
+    private void ForgetRemovedImage()
+    {
+        _forget.Stop();
+        CanRestoreImage = false;
+        if (_removed is { } r)
+        {
+            _removed = null;
+            TryDelete(r.Image.Path);
+        }
     }
 
     [RelayCommand]
@@ -845,6 +894,8 @@ public sealed partial class NoteBookModel : ObservableObject
         {
             SaveNow();
         }
+
+        ForgetRemovedImage(); // after saving, so a stored note never points at a deleted file
     }
 }
 

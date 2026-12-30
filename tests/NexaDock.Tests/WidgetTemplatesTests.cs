@@ -13,6 +13,7 @@ using NexaDock.UI.Widgets;
 namespace NexaDock.Tests;
 
 /// <summary>A style used before the line that defines it only fails when the card opens, so every template is built here.</summary>
+[Collection("WPF")]
 public sealed class WidgetTemplatesTests
 {
     [Fact]

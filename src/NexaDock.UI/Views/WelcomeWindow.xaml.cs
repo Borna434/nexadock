@@ -16,7 +16,7 @@ public partial class WelcomeWindow : Window
     private readonly SettingsViewModel _viewModel;
     private readonly IAppShell _shell;
 
-    public WelcomeWindow(SettingsViewModel viewModel, IClaudeLimitsSource claude, IAppShell shell)
+    public WelcomeWindow(SettingsViewModel viewModel, IEnumerable<IAiService> ai, IAppShell shell)
     {
         _viewModel = viewModel;
         _shell = shell;
@@ -25,8 +25,8 @@ public partial class WelcomeWindow : Window
         Closed += (_, _) => _viewModel.Dispose();
         Loaded += async (_, _) =>
         {
-            var limits = await claude.GetAsync();
-            ClaudeStatus.Text = limits is null ? Loc.T("welcome.claudeMissing") : Loc.T("welcome.claudeFound");
+            var found = await Task.Run(() => ai.Where(s => s.IsFound).Select(s => s.Name).ToList());
+            AiStatus.Text = found.Count == 0 ? Loc.T("welcome.aiMissing") : Loc.F("welcome.aiFound", string.Join(", ", found));
         };
     }
 

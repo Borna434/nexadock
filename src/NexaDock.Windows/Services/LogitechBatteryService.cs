@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Text;
 using Microsoft.Extensions.Logging;
 using NexaDock.Core.Devices;
@@ -11,12 +12,14 @@ namespace NexaDock.Windows.Services;
 /// Battery of Logitech wireless mice, keyboards and headsets, read straight from the device over
 /// HID++ 2.0 (through a LIGHTSPEED/Unifying/Bolt receiver or the USB cable). No Logitech software
 /// is needed. Found devices are remembered, so a normal read is one short request per device;
-/// the full scan of receivers runs only while nothing is known.
+/// the full scan of receivers runs only while a device is silent or none is known, and now and then
+/// for one that slept through the last scan.
 /// </summary>
 public sealed class LogitechBatteryService : IPeripheralBatteryService
 {
     private const int ReplyTimeoutMs = 300;
     private static readonly TimeSpan RescanEvery = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan LookForOthersEvery = TimeSpan.FromMinutes(10);
 
     private readonly ILogger<LogitechBatteryService> _logger;
     private readonly object _gate = new();
@@ -34,19 +37,28 @@ public sealed class LogitechBatteryService : IPeripheralBatteryService
             try
             {
                 var results = new List<PeripheralBattery>();
+                var silent = new List<Endpoint>();
                 foreach (var e in _known)
                 {
                     if (ReadBattery(e) is { } b)
                     {
                         results.Add(b);
                     }
+                    else
+                    {
+                        silent.Add(e);
+                    }
                 }
 
-                if (results.Count == 0 && DateTime.UtcNow - _lastScan > RescanEvery)
+                var wait = silent.Count > 0 || results.Count == 0 ? RescanEvery : LookForOthersEvery;
+                if (DateTime.UtcNow - _lastScan > wait)
                 {
                     _lastScan = DateTime.UtcNow;
-                    _known = Scan();
-                    foreach (var e in _known)
+                    var answered = _known.Except(silent).ToList();
+                    var found = Scan().Where(f => !answered.Any(a => IsSame(a, f))).ToList();
+                    var asleep = silent.Where(s => !found.Any(f => IsSame(s, f)) && IsConnected(s));
+                    _known = [.. answered, .. found, .. asleep];
+                    foreach (var e in found)
                     {
                         if (ReadBattery(e) is { } b)
                         {
@@ -63,6 +75,15 @@ public sealed class LogitechBatteryService : IPeripheralBatteryService
                 return [];
             }
         }
+    }
+
+    private static bool IsSame(Endpoint a, Endpoint b) => a.Path == b.Path && a.Device == b.Device;
+
+    /// <summary>Whether its receiver or cable is still plugged in.</summary>
+    private static bool IsConnected(Endpoint e)
+    {
+        using var fs = HidDevices.Open(e.Path);
+        return fs is not null;
     }
 
     private PeripheralBattery? ReadBattery(Endpoint e)

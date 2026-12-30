@@ -1,9 +1,12 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Threading;
 using Microsoft.Extensions.Logging;
 using NexaDock.Core.Abstractions;
+using NexaDock.Core.Devices;
 
 namespace NexaDock.Windows.Services;
 
@@ -83,6 +86,50 @@ public sealed class GpuMonitor(ILogger<GpuMonitor> logger) : IGpuMonitor
 
         _lastRunning = running;
         return new GpuSnapshot(true, load, Temperature(adapter.Luid));
+    }
+
+    // ---- Busiest apps ------------------------------------------------------------------------
+
+    private readonly Lock _processGate = new();
+    private GpuProcessCounters? _processes;
+
+    public IReadOnlyList<ProcessUsage> TopProcesses(int count)
+    {
+        lock (_processGate)
+        {
+            if (_processes is null)
+            {
+                _processes = new GpuProcessCounters();
+                return []; // the first reading is only the starting point
+            }
+
+            var card = _adapter is { } a ? GpuEngines.Card(a.Luid.High, a.Luid.Low) : null;
+            return GpuEngines.Top(_processes.Read(), card, AppName, count)
+                .Select(x => new ProcessUsage(x.Name, x.Percent, $"{x.Percent:0.0}%"))
+                .ToList();
+        }
+    }
+
+    public void StopProcesses()
+    {
+        lock (_processGate)
+        {
+            _processes?.Dispose();
+            _processes = null;
+        }
+    }
+
+    private static string? AppName(int processId)
+    {
+        try
+        {
+            using var p = Process.GetProcessById(processId);
+            return p.ProcessName.Equals("dwm", StringComparison.OrdinalIgnoreCase) ? "Desktop Window Manager" : SystemMonitor.Pretty(p.ProcessName);
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+        {
+            return null; // it has ended
+        }
     }
 
     /// <summary>The hardware adapter with the most memory of its own: the card games run on.</summary>

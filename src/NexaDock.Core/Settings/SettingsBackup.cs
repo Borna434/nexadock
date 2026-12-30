@@ -12,14 +12,15 @@ public sealed record BackupContents(DockSettings Settings, IReadOnlyDictionary<s
 /// A portable copy of the bar: layout, profiles, pinned apps, look, and widget content (to-dos,
 /// notes, calendar links). Sign-ins are left out: they are encrypted for this Windows account and
 /// would not work elsewhere, so you sign in again after a restore. The clipboard history is left out
-/// because it may hold copied passwords as plain text.
+/// because it may hold copied passwords as plain text, and battery readings because they belong to
+/// the devices of this PC.
 /// </summary>
 public static class SettingsBackup
 {
     public const string Format = "nexadock-backup";
     public const int Version = 1;
 
-    private static readonly string[] PrivatePrefixes = ["google.", "outlook.", "clipboard."];
+    private static readonly string[] PrivatePrefixes = ["google.", "outlook.", "clipboard.", "devbattery."];
 
     /// <summary>Data keys that never leave this PC.</summary>
     public static bool IsPrivate(string key) =>

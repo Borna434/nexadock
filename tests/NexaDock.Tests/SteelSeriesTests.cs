@@ -94,9 +94,49 @@ public class BatteryMemoryTests
     {
         var m = new BatteryMemory();
         m.Update([Mouse], T0);
-        Assert.Single(m.Update([], T0.AddHours(5)));
-        Assert.Empty(m.Update([], T0.AddHours(7)));
+        Assert.Single(m.Update([], T0.AddDays(2.5)));
+        Assert.Empty(m.Update([], T0.AddDays(3.5)));
     }
+
+    [Fact]
+    public void Sleeping_mouse_is_still_known_after_a_restart()
+    {
+        var before = new BatteryMemory();
+        before.Update([Mouse, Headset], T0);
+
+        var after = new BatteryMemory();
+        after.Load(before.Save(), T0.AddMinutes(5));
+        var known = Assert.Single(after.Readings); // the headset may be off by now
+        Assert.True(known.IsAsleep);
+        Assert.Equal(45, known.Battery.Percent);
+        Assert.Equal(T0, known.ReadAt);
+
+        // Only the headset answers, as in the report: the mouse stays. Then it wakes up.
+        Assert.Equal(["PRO X Wireless", "Arctis 7P+"], after.Update([Headset], T0.AddMinutes(6)).Select(x => x.Battery.Name));
+        Assert.All(after.Update([Headset, Mouse], T0.AddMinutes(7)), x => Assert.False(x.IsAsleep));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("not json")]
+    [InlineData("null")]
+    [InlineData("""[{"Name":"","Kind":0,"Percent":50},{"Name":"Old","Kind":0,"Percent":50,"ReadAt":"2020-01-01T00:00:00"},{"Name":"Odd","Kind":0,"Percent":900,"ReadAt":"2026-12-17T01:00:00"}]""")]
+    public void Unusable_memory_is_ignored(string? saved)
+    {
+        var m = new BatteryMemory();
+        m.Load(saved, T0);
+        Assert.Empty(m.Readings);
+    }
+
+    [Theory]
+    [InlineData(1, true, false, 8)]    // right after the start a headset alone does not end the search
+    [InlineData(8, false, false, 8)]
+    [InlineData(9, true, false, 180)]
+    [InlineData(9, true, true, 60)]    // a sleeping mouse is noticed within a minute of waking up
+    [InlineData(9, false, false, 60)]
+    public void Looks_again_in_time(int looks, bool anyAnswered, bool anyAsleep, int seconds) =>
+        Assert.Equal(seconds, NexaDock.UI.Widgets.DeviceBatteryWidget.NextLook(looks, anyAnswered, anyAsleep).TotalSeconds);
 }
 
 public class AirPodsTests

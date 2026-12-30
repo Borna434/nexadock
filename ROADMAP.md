@@ -30,7 +30,7 @@
 - [x] **Productivity:** Focus (Pomodoro), Timer, Stopwatch with laps, To-dos, Notes; cards accept
       keyboard input on demand
 - [x] **System:** Volume (wheel and slider), Microphone mute, Network Activity chart, Storage,
-      Recycle Bin, Keyboard Layout, Quick Toggles (Wi-Fi, Bluetooth), Brightness (WMI and DDC/CI)
+      Keyboard Layout, Quick Toggles (Wi-Fi, Bluetooth), Brightness (WMI and DDC/CI)
 - [x] **Language:** Croatian and English interface, switched live, with a test that keeps both
       complete
 - [x] Settings reorganized into tabs, including a profile editor
@@ -70,7 +70,10 @@
 - [x] **System icons** with their own Windows flyouts; wheel for volume
 - [x] Automatic releases from version tags; in-app updates verified with SHA-256
 - [x] **CPU, GPU & Memory:** graphics card load and temperature; the user picks what the bar shows (0.12.0)
-- [x] **Internet speed test** in the Network Activity card, on request only (0.12.3)
+- [x] **Busiest apps on the graphics card** in the System card (0.13.0)
+- [x] **AI Usage** for Claude, ChatGPT, GitHub Copilot, Cursor and Grok (0.13.0)
+- [x] **One look for every menu:** background apps' menus open in the bar's own style (0.13.0)
+- [x] **Internet speed test** in the Network Activity card, on request only (0.13.0)
 - [x] **Device Battery:** any Bluetooth device whose level Windows knows, Xbox controllers, more SteelSeries, HyperX and Corsair Void headsets, Razer mice (0.12.0). AirPods (left, right, case) from their Bluetooth LE broadcast (0.10.2). Arctis 7+ headsets read from the dongle (0.10.1), shown next to the mouse. Logitech wireless devices read over HID++ (receiver or cable), no
       Logitech software; keeps the last reading while the mouse sleeps
 
@@ -96,5 +99,6 @@
 - [x] **Simple first install:** an unzipped download offers to install itself, with a Start menu shortcut
 - [x] **Readable text:** text and icons adapt to what is behind the bar and to the wallpaper's colour
 - [x] The Shut Down button asks first (can be turned off)
+- [ ] AI Usage with a real Copilot, Cursor and Grok account
 - [ ] Live Outlook sign-in test with a real Microsoft account
 - MSIX package and signed releases (needs a paid code-signing certificate; not planned for now)

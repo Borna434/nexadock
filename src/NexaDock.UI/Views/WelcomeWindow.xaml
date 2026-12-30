@@ -114,8 +114,8 @@
                     <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
                 <StackPanel Margin="0,0,16,0">
-                    <TextBlock Text="Claude" Style="{StaticResource Label}" />
-                    <TextBlock x:Name="ClaudeStatus" Text="{l:Loc welcome.claudeChecking}" Style="{StaticResource Hint}" />
+                    <TextBlock Text="{l:Loc widget.claude.name}" Style="{StaticResource Label}" />
+                    <TextBlock x:Name="AiStatus" Text="{l:Loc welcome.aiChecking}" Style="{StaticResource Hint}" />
                 </StackPanel>
                 <StackPanel Grid.Row="1" Margin="0,12,16,0">
                     <TextBlock Text="{l:Loc welcome.calendar}" Style="{StaticResource Label}" />

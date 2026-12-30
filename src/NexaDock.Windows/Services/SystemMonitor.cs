@@ -158,7 +158,7 @@ public sealed class SystemMonitor : ISystemMonitor
         }
     }
 
-    private static string Pretty(string processName) =>
+    internal static string Pretty(string processName) =>
         processName.Length > 0 ? char.ToUpperInvariant(processName[0]) + processName[1..] : processName;
 
     public static string FormatBytes(double bytes) => bytes switch

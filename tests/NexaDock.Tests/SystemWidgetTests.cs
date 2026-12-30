@@ -20,6 +20,13 @@ public class SystemWidgetTests
             Sampled.TrySetResult();
             return answer;
         }
+
+        public int Stops;
+        public Queue<IReadOnlyList<ProcessUsage>> Apps { get; } = new();
+
+        public IReadOnlyList<ProcessUsage> TopProcesses(int count) => Apps.TryDequeue(out var apps) ? apps : [];
+
+        public void StopProcesses() => Interlocked.Increment(ref Stops);
     }
 
     public class Ignore : DispatchProxy
@@ -70,6 +77,64 @@ public class SystemWidgetTests
         Assert.Equal("58°", w.GpuTemperature);
         Assert.Contains("58 °C", w.GpuDetail);
         Assert.True(w.HasGpu);
+    }
+
+    [Fact]
+    public async Task Apps_on_the_graphics_card_are_read_only_while_the_card_is_open()
+    {
+        var gpu = new FakeGpu(new GpuSnapshot(true, 50, 50));
+        gpu.Apps.Enqueue([]);
+        gpu.Apps.Enqueue([new ProcessUsage("Game", 48.2, "48.2%")]);
+        using var w = Create(gpu);
+        w.IsCardOpen = true;
+        w.OnCardOpened();
+        await Until(() => gpu.Apps.Count == 1);
+        Assert.Empty(w.TopGpu);
+        await Until(() =>
+        {
+            if (gpu.Apps.Count == 1)
+            {
+                w.OnCardOpened(); // opened again: the next reading has numbers
+            }
+
+            return w.TopGpu.Count == 1;
+        });
+        Assert.Equal("Game", w.TopGpu[0].Name);
+
+        w.IsCardOpen = false;
+        w.OnCardClosed();
+        await Until(() => gpu.Stops > 0);
+        Assert.True(gpu.Stops > 0);
+    }
+
+    private static async Task Until(Func<bool> done)
+    {
+        for (var i = 0; i < 300 && !done(); i++)
+        {
+            await Task.Delay(10);
+        }
+    }
+
+    [Fact]
+    public void Graphics_card_use_adds_up_per_app_like_in_Task_Manager()
+    {
+        const string card = "0x00000000_0x0000D1B3";
+        static string C(int pid, string luid, int engine, string type) => $"pid_{pid}_luid_{luid}_phys_0_eng_{engine}_engtype_{type}";
+        var top = NexaDock.Core.Devices.GpuEngines.Top(
+        [
+            (C(10, card, 0, "3D"), 60),
+            (C(10, card, 3, "VideoDecode"), 20), // another engine at the same time: not added
+            (C(20, card, 0, "3D"), 5),
+            (C(21, card, 0, "3D"), 7), // same app, second process, same engine: added
+            (C(30, "0x00000000_0x0000AAAA", 0, "3D"), 99), // another card
+            (C(40, card, 0, "3D"), 90), // ended meanwhile
+            (C(50, card, 0, "3D"), 0.01), // noise
+            ("something else", 80),
+            (C(60, card, 0, "3D"), double.NaN),
+        ], card, pid => pid switch { 10 => "Game", 20 => "Chrome", 21 => "chrome", 40 => null, _ => "Other" }, 5);
+
+        Assert.Equal([("Game", 60d), ("Chrome", 12d)], top);
+        Assert.Equal(card, NexaDock.Core.Devices.GpuEngines.Card(0, 0xD1B3));
     }
 
     [Fact]

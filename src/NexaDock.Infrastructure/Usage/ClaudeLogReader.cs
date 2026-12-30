@@ -13,16 +13,14 @@ namespace NexaDock.Infrastructure.Usage;
 /// read incrementally (only bytes appended since the last call), and entries older than
 /// <see cref="Retention"/> are dropped.
 /// </summary>
-public sealed class ClaudeLogReader : IClaudeUsageSource
+public sealed class ClaudeLogReader : ITokenUsageSource
 {
     public static readonly TimeSpan Retention = TimeSpan.FromDays(35);
 
-    private readonly IReadOnlyList<string> _roots;
-    private readonly ILogger _logger;
+    private readonly LogFollower _logs;
     private readonly TimeProvider _time;
     private readonly object _gate = new();
-    private readonly Dictionary<string, long> _offsets = new(StringComparer.OrdinalIgnoreCase);
-    private readonly Dictionary<string, ClaudeUsageEntry> _entries = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, TokenUsageEntry> _entries = new(StringComparer.Ordinal);
 
     public ClaudeLogReader(ILogger<ClaudeLogReader>? logger = null)
         : this(DefaultRoots(), logger, TimeProvider.System)
@@ -31,12 +29,11 @@ public sealed class ClaudeLogReader : IClaudeUsageSource
 
     public ClaudeLogReader(IReadOnlyList<string> roots, ILogger? logger, TimeProvider time)
     {
-        _roots = roots;
-        _logger = logger ?? NullLogger.Instance;
+        _logs = new LogFollower(roots, logger ?? NullLogger.Instance);
         _time = time;
     }
 
-    public bool LogsFound => _roots.Any(Directory.Exists);
+    public bool LogsFound => _logs.Found;
 
     /// <summary>Claude Code's config folders: CLAUDE_CONFIG_DIR (comma-separated), ~/.claude, ~/.config/claude.</summary>
     public static IReadOnlyList<string> DefaultRoots()
@@ -54,29 +51,18 @@ public sealed class ClaudeLogReader : IClaudeUsageSource
         return roots.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
     }
 
-    public IReadOnlyList<ClaudeUsageEntry> ReadRecent()
+    public IReadOnlyList<TokenUsageEntry> ReadRecent()
     {
         lock (_gate)
         {
             var cutoff = _time.GetUtcNow() - Retention;
-            foreach (var root in _roots.Where(Directory.Exists))
+            _logs.Read(cutoff, Markers, (_, line) =>
             {
-                IEnumerable<string> files;
-                try
+                if (Parse(line) is { } entry && entry.Timestamp >= cutoff)
                 {
-                    files = Directory.EnumerateFiles(root, "*.jsonl", SearchOption.AllDirectories).ToList();
+                    _entries[entry.Key] = entry; // later lines carry the final usage numbers
                 }
-                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-                {
-                    _logger.LogDebug(ex, "Cannot list {Root}.", root);
-                    continue;
-                }
-
-                foreach (var file in files)
-                {
-                    ReadNew(file, cutoff);
-                }
-            }
+            });
 
             foreach (var stale in _entries.Where(kv => kv.Value.Timestamp < cutoff).Select(kv => kv.Key).ToList())
             {
@@ -87,104 +73,10 @@ public sealed class ClaudeLogReader : IClaudeUsageSource
         }
     }
 
-    private void ReadNew(string file, DateTimeOffset cutoff)
-    {
-        try
-        {
-            var info = new FileInfo(file);
-            if (info.LastWriteTimeUtc < cutoff.UtcDateTime)
-            {
-                _offsets[file] = info.Length; // old session: skip without parsing
-                return;
-            }
-
-            var offset = _offsets.GetValueOrDefault(file);
-            if (info.Length < offset)
-            {
-                offset = 0; // file was rewritten
-            }
-
-            if (info.Length == offset)
-            {
-                return;
-            }
-
-            using var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 1, FileOptions.SequentialScan);
-            stream.Seek(offset, SeekOrigin.Begin);
-
-            // Read in 1 MB pieces: a big session log must not become one huge array that the
-            // runtime keeps around afterwards. Only complete lines count; a trailing line without
-            // a newline may still be being written and is read next time.
-            var buffer = System.Buffers.ArrayPool<byte>.Shared.Rent(ChunkBytes);
-            var filled = 0;
-            var consumed = offset;
-            try
-            {
-                while (true)
-                {
-                    if (filled == buffer.Length)
-                    {
-                        var bigger = System.Buffers.ArrayPool<byte>.Shared.Rent(buffer.Length * 2); // one very long line
-                        Buffer.BlockCopy(buffer, 0, bigger, 0, filled);
-                        System.Buffers.ArrayPool<byte>.Shared.Return(buffer);
-                        buffer = bigger;
-                    }
-
-                    var n = stream.Read(buffer, filled, buffer.Length - filled);
-                    if (n == 0)
-                    {
-                        break;
-                    }
-
-                    filled += n;
-                    var start = 0;
-                    while (true)
-                    {
-                        var newline = Array.IndexOf(buffer, (byte)'\n', start, filled - start);
-                        if (newline < 0)
-                        {
-                            break;
-                        }
-
-                        var length = newline - start;
-                        if (length > 0 && Contains(buffer.AsSpan(start, length), UsageMarker))
-                        {
-                            var line = Encoding.UTF8.GetString(buffer, start, length).TrimEnd((char)13);
-                            if (Parse(line) is { } entry && entry.Timestamp >= cutoff)
-                            {
-                                _entries[entry.Key] = entry; // later lines carry the final usage numbers
-                            }
-                        }
-
-                        start = newline + 1;
-                    }
-
-                    consumed += start;
-                    Buffer.BlockCopy(buffer, start, buffer, 0, filled - start);
-                    filled -= start;
-                }
-            }
-            finally
-            {
-                System.Buffers.ArrayPool<byte>.Shared.Return(buffer);
-            }
-
-            _offsets[file] = consumed;
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            _logger.LogDebug(ex, "Cannot read {File}.", file);
-        }
-    }
-
-    private const int ChunkBytes = 1 << 20;
-
-    private static readonly byte[] UsageMarker = Encoding.UTF8.GetBytes("\"usage\"");
-
-    private static bool Contains(ReadOnlySpan<byte> haystack, ReadOnlySpan<byte> needle) => haystack.IndexOf(needle) >= 0;
+    private static readonly byte[][] Markers = [Encoding.UTF8.GetBytes("\"usage\"")];
 
     /// <summary>Extracts only usage fields from one log line; returns null for anything else.</summary>
-    internal static ClaudeUsageEntry? Parse(string line)
+    internal static TokenUsageEntry? Parse(string line)
     {
         try
         {
@@ -213,7 +105,7 @@ public sealed class ClaudeLogReader : IClaudeUsageSource
             var uuid = root.TryGetProperty("uuid", out var u) && u.ValueKind == JsonValueKind.String ? u.GetString() : null;
             var key = id is not null ? $"{id}:{request}" : uuid ?? $"{timestamp.UtcTicks}";
 
-            return new ClaudeUsageEntry(
+            return new TokenUsageEntry(
                 timestamp.ToUniversalTime(),
                 model,
                 Num(usage, "input_tokens"),

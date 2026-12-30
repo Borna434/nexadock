@@ -7,7 +7,8 @@ namespace NexaDock.UI.Controls;
 
 /// <summary>
 /// A notification-area icon. Mouse input goes straight to the owning app (left click, double
-/// click, right click for its own menu, hover for its tooltip), as on the Windows taskbar.
+/// click, right click for its own menu, hover for its tooltip), as on the Windows taskbar. A menu the
+/// app opens is shown by the bar, in the look of the bar's own menus.
 /// In edit mode (<see cref="IsEditing"/>) a click pins or unpins the icon instead.
 /// </summary>
 public sealed class TrayIconButton : Button
@@ -57,6 +58,7 @@ public sealed class TrayIconButton : Button
     protected override void OnMouseLeave(MouseEventArgs e)
     {
         base.OnMouseLeave(e);
+        ToolTipService.SetIsEnabled(this, true);
         if (!IsEditing)
         {
             Item?.MouseLeave();
@@ -82,6 +84,7 @@ public sealed class TrayIconButton : Button
 
         if (!IsEditing)
         {
+            ToolTipService.SetIsEnabled(this, false); // it would cover the menu; back on when the pointer leaves
             UpdatePlacement(item);
             item.MouseDown(e.ChangedButton);
         }
@@ -109,7 +112,15 @@ public sealed class TrayIconButton : Button
             return;
         }
 
-        item.MouseUp(e.ChangedButton);
+        if (Host is { } host && e.ChangedButton is MouseButton.Left or MouseButton.Right)
+        {
+            _ = host.ReleaseAsync(item, e.ChangedButton, Window.GetWindow(this));
+        }
+        else
+        {
+            item.MouseUp(e.ChangedButton);
+        }
+
         if (e.ChangedButton == MouseButton.Left)
         {
             RaiseEvent(new RoutedEventArgs(ActivatedEvent, this));

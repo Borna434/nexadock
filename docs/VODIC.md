@@ -46,6 +46,20 @@ Postavke › **Widgeti** (ili zupčanik u kartici widgeta) određuju što ploči
 memoriju, grafičku karticu i njezinu temperaturu. Kartica uvijek prikazuje sve. Temperature procesora
 namjerno nema: Windows je ne daje aplikacijama bez posebnog upravljačkog programa.
 
+### AI potrošnja
+
+Pokazuje koliko je tvoje AI pretplate potrošeno i kad se limit obnavlja. Koristi aplikacije u koje si već
+prijavljen na ovom računalu: **Claude Code**, **Codex** (za ChatGPT), **GitHub Copilot**, **Cursor** i
+**Grok**. Ako ih je više, klikni karticu usluge koju traka treba prikazivati.
+
+Za ChatGPT instaliraj Codex i prijavi se svojim ChatGPT računom; widget pokazuje Codex limite tvoje
+pretplate. Ako piše da je prijava istekla, jednom otvori Codex.
+
+### Aplikacije u pozadini
+
+Klikni **^** za ikone aplikacija koje rade u pozadini. Desni klik otvara naredbe same aplikacije u
+izgledu NexaDocka. Nekoliko aplikacija ima izbornik koji se ne može pročitati; on se otvara kakav jest.
+
 ### Koji uređaji prikazuju bateriju
 
 Dodaj **Baterije uređaja** u Postavke › Widgeti › **Upravljaj widgetima…**. Prepoznaje:

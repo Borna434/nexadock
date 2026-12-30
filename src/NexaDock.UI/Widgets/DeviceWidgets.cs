@@ -336,62 +336,6 @@ public sealed partial class StorageWidget : WidgetViewModel
     }
 }
 
-public sealed partial class RecycleBinWidget : WidgetViewModel
-{
-    private readonly IStorageNetworkMonitor _monitor;
-    private readonly DispatcherTimer _timer;
-
-    public RecycleBinWidget(WidgetPlacement placement, IStorageNetworkMonitor monitor)
-        : base(placement)
-    {
-        _monitor = monitor;
-        _timer = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromSeconds(10) };
-        _timer.Tick += (_, _) => { if (!QuietMode.IsActive) Refresh(); };
-    }
-
-    public override bool HasCard => true;
-
-    public string Glyph { get; } = WidgetCatalog.Glyph(0xE74D);
-
-    [ObservableProperty] private string _countText = "0";
-    [ObservableProperty] private string _detailText = string.Empty;
-    [ObservableProperty] private bool _isEmpty = true;
-
-    public override void Start()
-    {
-        Refresh();
-        _timer.Start();
-    }
-
-    public override void ApplySettings(DockSettings settings) => Refresh();
-
-    public override void OnCardOpened() => Refresh();
-
-    private void Refresh()
-    {
-        var bin = _monitor.GetRecycleBin();
-        IsEmpty = bin.Items == 0;
-        CountText = bin.Items.ToString(Loc.Instance.Culture);
-        DetailText = IsEmpty ? Loc.T("bin.empty") : Loc.F("bin.items", bin.Items, Services.Format.Bytes(bin.Bytes));
-    }
-
-    [RelayCommand]
-    private void Open() => _monitor.OpenRecycleBin();
-
-    [RelayCommand]
-    private void Empty()
-    {
-        _monitor.EmptyRecycleBin();
-        Refresh();
-    }
-
-    public override void Dispose()
-    {
-        _timer.Stop();
-        base.Dispose();
-    }
-}
-
 public sealed partial class KeyboardWidget : WidgetViewModel
 {
     private readonly IKeyboardLayoutService _layouts;
@@ -643,17 +587,24 @@ public sealed partial class DeviceBatteryWidget : WidgetViewModel
     private static readonly TimeSpan Searching = TimeSpan.FromSeconds(8);
     private static readonly TimeSpan Idle = TimeSpan.FromMinutes(1);
     private const int QuickRetries = 8;
+    private const string SeenKey = "devbattery.seen";
+    private static readonly TimeSpan SaveEvery = TimeSpan.FromMinutes(15);
 
     private readonly IPeripheralBatteryService _service;
+    private readonly IKeyValueStore _store;
     private readonly DispatcherTimer _timer;
     private readonly BatteryMemory _memory = new();
-    private int _misses;
+    private int _looks;
+    private DateTime _savedAt;
+    private string _savedLevels = string.Empty;
     private bool _busy;
 
-    public DeviceBatteryWidget(WidgetPlacement placement, IPeripheralBatteryService service)
+    public DeviceBatteryWidget(WidgetPlacement placement, IPeripheralBatteryService service, IKeyValueStore store)
         : base(placement)
     {
         _service = service;
+        _store = store;
+        _memory.Load(store.Get(SeenKey), DateTime.Now);
         _timer = new DispatcherTimer(DispatcherPriority.Background) { Interval = Searching };
         _timer.Tick += async (_, _) => { if (!QuietMode.IsActive) await RefreshAsync(); };
     }
@@ -693,16 +644,34 @@ public sealed partial class DeviceBatteryWidget : WidgetViewModel
         try
         {
             var fresh = await Task.Run(_service.Read);
-            _misses = fresh.Count > 0 ? 0 : _misses + 1;
-
-            // Nothing answered: retry soon (the mouse may be waking up), then back off.
-            _timer.Interval = fresh.Count > 0 ? Found : _misses <= QuickRetries ? Searching : Idle;
             _memory.Update(fresh, DateTime.Now);
+            _looks++;
+            _timer.Interval = NextLook(_looks, fresh.Count > 0, _memory.Readings.Any(r => r.IsAsleep));
+            Remember();
             Render();
         }
         finally
         {
             _busy = false;
+        }
+    }
+
+    /// <summary>
+    /// When to ask the devices again. One that answers says nothing about the others: a sleeping mouse
+    /// is easily missed next to a headset, so the first minute always looks often.
+    /// </summary>
+    internal static TimeSpan NextLook(int looks, bool anyAnswered, bool anyAsleep) =>
+        looks <= QuickRetries ? Searching : anyAnswered && !anyAsleep ? Found : Idle;
+
+    /// <summary>Keeps the readings for the next start; written when a level changes, otherwise rarely.</summary>
+    private void Remember()
+    {
+        var levels = string.Join("|", _memory.Readings.Where(r => !r.Battery.DropWhenSilent).Select(r => $"{r.Battery.Name}:{r.Battery.Percent}"));
+        if (levels != _savedLevels || DateTime.Now - _savedAt > SaveEvery)
+        {
+            _savedLevels = levels;
+            _savedAt = DateTime.Now;
+            _store.Set(SeenKey, _memory.Save());
         }
     }
 
@@ -712,7 +681,7 @@ public sealed partial class DeviceBatteryWidget : WidgetViewModel
         foreach (var r in _memory.Readings)
         {
             var b = r.Battery;
-            var detail = r.IsAsleep ? Loc.F("devbattery.asleep", r.ReadAt.ToString("t", Loc.Instance.Culture)) : Detail(b);
+            var detail = r.IsAsleep ? Loc.F("devbattery.asleep", r.ReadAt.ToString(r.ReadAt.Date == DateTime.Today ? "t" : "g", Loc.Instance.Culture)) : Detail(b);
             Devices.Add(new DeviceBatteryRow(GlyphFor(b.Kind), b.Name, b.Percent, Percent(b), detail, IsLowBattery(b), b.IsCharging && !r.IsAsleep, r.IsAsleep, b.Kind == PeripheralKind.Earbuds));
         }
 

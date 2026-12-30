@@ -78,13 +78,6 @@ public sealed partial class ControlCenterWidget : WidgetViewModel
     [ObservableProperty] private string _batteryGlyph = string.Empty;
     [ObservableProperty] private string _batteryText = string.Empty;
 
-    /// <summary>Laptops show the battery; desktops a power icon for the power mode.</summary>
-    [ObservableProperty] private bool _showPowerButton;
-
-    public string PowerGlyph { get; } = WidgetCatalog.Glyph(0xE945);
-
-    public string PowerTitle => Loc.T(HasBattery ? "cc.battery" : "cc.power");
-
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsNetworkPanel), nameof(IsSoundPanel), nameof(IsBatteryPanel))]
     private ControlPanel _panel = ControlPanel.Sound;
@@ -119,7 +112,6 @@ public sealed partial class ControlCenterWidget : WidgetViewModel
     public override void Start()
     {
         Update();
-        ShowPowerButton = !HasBattery && _power.GetMode() is not null;
         _timer.Start();
     }
 
@@ -552,7 +544,6 @@ public sealed partial class ControlCenterWidget : WidgetViewModel
     private void RefreshBattery()
     {
         var b = _power.GetBattery();
-        OnPropertyChanged(nameof(PowerTitle));
         BatteryPercent = b.Percent;
         SaverOn = b.SaverOn;
         BatteryStatus = b.IsCharging ? Loc.T("cc.charging")

@@ -52,7 +52,6 @@ public static class WidgetArranger
         WidgetTypes.Microphone,
         WidgetTypes.DeviceBattery,
         WidgetTypes.ControlCenter,
-        WidgetTypes.RecycleBin,
         WidgetTypes.Calendar,
         WidgetTypes.Clock,
         WidgetTypes.ShowDesktop,

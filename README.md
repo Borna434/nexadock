@@ -52,10 +52,10 @@ without updates, and does not ask again for that version in that folder.
   | Clock | Time and date (12/24 h) | Seconds, week number, month calendar with event dots, your agenda |
   | Day Number | Calendar page | Month calendar with navigation |
   | Day Progress | Ring with today's progress | Day, week, month and year progress |
-  | CPU, GPU & Memory | Rings for what you choose: CPU, memory, graphics card, its temperature | All three rings, busiest apps by CPU and memory, uptime, Task Manager |
+  | CPU, GPU & Memory | Rings for what you choose: CPU, memory, graphics card, its temperature | All three rings, busiest apps by CPU, graphics card and memory, uptime, Task Manager |
   | Weather | Icon and temperature | Conditions, feels-like, humidity, wind, 4-day forecast |
   | Now Playing | Cover art, title, play/pause | Large art, progress, previous/play/next |
-  | Control Center | Network, sound, battery or power | Each icon opens its own panel: Wi-Fi networks and connections, output device and app mixer, battery and power mode; scroll for volume; the gear opens Quick Settings, the bell notifications |
+  | Control Center | Network, sound, and battery on a laptop | Each icon opens its own panel: Wi-Fi networks and connections, output device and app mixer, battery and power mode; scroll for volume; the gear opens Quick Settings, the bell notifications |
   | Show Desktop | — | Hides or restores all windows |
   | Shut Down | Power icon at the left end | "Shut down the computer?" (Settings › Position & behavior can turn the question off) |
   | Flexible Space | — | Pushes the following widgets to the far end of the bar |
@@ -64,18 +64,17 @@ without updates, and does not ask again for that version in that folder.
   | **Timer** | Countdown | Presets (1–60 min), +1/+5 min, start/pause, reset |
   | **Stopwatch** | Elapsed time | Hundredths of a second, laps |
   | **To-dos** | Next open task, progress ring | Add (type + Enter), tick off, delete, clear completed |
-  | **Notes** | First line of the open note (+N for more) | Up to 12 coloured sticky notes as tabs; Ctrl+V pastes a screenshot, image files can be dropped in |
+  | **Notes** | First line of the open note (+N for more) | Up to 12 coloured sticky notes as tabs; Ctrl+V pastes a screenshot, image files can be dropped in; × on a picture deletes it, with Undo |
   | **Volume** | Level; scroll the mouse wheel to change it | Slider, mute, microphone mute, device name |
   | **Microphone** | Mic state; click to mute or unmute | — |
   | **Network Activity** | What the PC downloads and uploads right now | **Test speed** measures the real download and upload in MB/s; 60-second live chart of current use |
   | **Storage** | Free space on the system drive | All drives with usage bars, Open This PC |
-  | **Recycle Bin** | Item count | Open, Empty (Windows asks for confirmation) |
   | **Keyboard Layout** | Current layout (HR, EN…); click to switch | — |
   | **Quick Toggles** | Wi-Fi and Bluetooth on/off, Quick Settings | — |
   | **Brightness** | Level; scroll the mouse wheel to change it | Slider per display (laptop panel or DDC/CI monitor) |
   | **Device Battery** | Battery % of wireless mice, headsets, controllers and other Bluetooth devices side by side, ⚡ while charging, red when low | Every device found, Check now; AirPods left/right/case; works without the makers' software ([supported devices](docs/USER-GUIDE.md#which-devices-show-their-battery)) |
-  | **Claude** | Tokens in the current 5-hour session and time until it resets | Session details, today, 7-day chart, models |
-  | **Notification Icons** | Pinned icons of background apps (Discord, Steam…) and a ^ button | Every icon; click and right-click go to the app; choose which are pinned |
+  | **AI Usage** | How much of your AI plan is used and when it resets | One tab per service found on this PC (Claude, ChatGPT, GitHub Copilot, Cursor, Grok); limits, today, 7-day chart and models where the service has them |
+  | **Notification Icons** | Pinned icons of background apps (Discord, Steam…) and a ^ button | Every icon; clicks go to the app, and its menu opens in the bar's look; choose which are pinned |
   | **Up Next** | Your next calendar event and when it starts | The coming week in calendar colours |
 
 - **Profiles:** separate widget layouts such as Work, Gaming and Study (built-in templates).
@@ -89,12 +88,19 @@ without updates, and does not ask again for that version in that folder.
     half a minute, or a finished Focus round or timer (with a sound and a notification).
   - The owning tile glows (steady with Reduced motion), and the Pulse capsule shows the alert.
   - A dismissed alert stays quiet until its condition clears and comes back.
-- **Claude usage** is read from Claude Code's own logs on this PC (`~/.claude/projects`), with no
-  sign-in and nothing sent anywhere.
-  - Shows the current 5-hour session window (when it started and when it resets), today, the last
-    seven days and the models used.
-  - Anthropic does not publish exact plan limits, so the bar compares the session with your
-    busiest session of the last 30 days. Pulse tells you when you pass 90% of that.
+- **AI usage** shows how much of your plan is used and when it resets. It finds the AI apps you are
+  already signed in to on this PC; there is nothing to set up.
+
+  | Service | What has to be on this PC | What you see |
+  | --- | --- | --- |
+  | Claude | Claude Code | Plan limits, tokens per 5-hour session, today, 7 days, models |
+  | ChatGPT | Codex, signed in with your ChatGPT account | Codex limits of your plan (5 hours, week), tokens, 7 days, models |
+  | GitHub Copilot | Copilot in an editor, or the GitHub CLI | Monthly premium requests |
+  | Cursor | Cursor | Monthly usage of the plan |
+  | Grok | Grok's command-line app | Usage of the plan |
+
+  - Click the tab of the service the bar should show. Only that one is read.
+  - Each sign-in is sent only to the service it belongs to. Pulse tells you when you pass 90%.
 - **Overflow:** widgets that don't fit on the bar move behind a "›" button at its end. They stay
   live in that card.
 - **Calendars** (Settings › **Calendars**):
@@ -107,7 +113,9 @@ without updates, and does not ask again for that version in that folder.
     lights up 10 minutes before a meeting.
 - **Notification icons:** the icons of apps running in the background, hosted on the bar.
   - Pinned icons sit on the bar; the rest are one click away.
-  - Clicks, double clicks and right-click menus go straight to the app.
+  - Clicks and double clicks go straight to the app.
+  - Menus look the same for every app: NexaDock reads the app's menu and shows its texts in the
+    bar's own look. A menu it can't read completely opens as the app made it.
 - **A bar on every display:** each display gets its own bar with its own widgets.
   - Its Apps widget shows the windows open on that display.
   - Each extra bar can have its own edge (top or bottom) and size, or follow the main bar.
@@ -313,8 +321,13 @@ No client secret is needed; NexaDock uses PKCE.
 
 ## Known limitations
 
-- **Claude usage:** only Claude Code on this PC is counted. claude.ai in the browser and other
-  devices are not included, because their usage is not stored locally.
+- **AI usage:**
+  - The services have no official way to read these limits, so any of them can stop working when
+    the service changes. The widget then says so.
+  - The limits of ordinary chats (chatgpt.com, claude.ai) are not separate numbers it can read. Gemini,
+    Microsoft Copilot and Perplexity offer no sign-in on the PC that could be used; NexaDock does not
+    read browser cookies.
+  - Token counts cover only this PC. An expired ChatGPT sign-in is renewed by opening Codex.
 - **Google sign-in** expires every 7 days while your Google project is in Testing (see
   [Google Calendar setup](#google-calendar-setup)).
 - **Audio output device:** the Volume widget changes the default device but cannot switch to
@@ -325,7 +338,8 @@ No client secret is needed; NexaDock uses PKCE.
 - **Untested on this machine:**
   - Brightness changes: the widget lists displays, but I did not move the sliders on your monitor.
   - Toggling the Wi-Fi/Bluetooth radios.
-  - Emptying the Recycle Bin: it deletes data, so I left it for you.
+  - AI usage of Copilot, Cursor and Grok, and live ChatGPT limits: no signed-in app here. They are
+    tested with made-up answers only.
   - Pulse alerts for battery and disk: there is no battery here and the disk is not full. The rules
     are unit-tested.
 
@@ -336,6 +350,8 @@ No client secret is needed; NexaDock uses PKCE.
 - **Painted glass** shows the wallpaper, not the windows behind the bar (Windows offers no way to
   blur them without its own blur).
 - **Not code-signed:** SmartScreen may warn on first start.
+- **Menus of background apps:** some apps draw a menu that can't be read; it keeps the app's look. Steam's
+  menu may need a second click after Steam starts. Windows that open on a left click belong to the app and are not changed.
 - **Notification icons:** the system's own icons (network, volume, battery) are part of Windows 11's
   Quick Settings, not of the notification area. The Control Center widget has its own panels for them.
 - **Wi-Fi names need location access:** since Windows 11 24H2, Windows shows network names to apps

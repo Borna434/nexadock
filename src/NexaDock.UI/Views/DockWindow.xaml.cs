@@ -9,6 +9,7 @@ using Microsoft.Extensions.Logging;
 using NexaDock.Core.Abstractions;
 using NexaDock.Core.Layout;
 using NexaDock.Core.Models;
+using NexaDock.Core.Tray;
 using NexaDock.UI.Localization;
 using NexaDock.UI.Theming;
 using NexaDock.UI.ViewModels;
@@ -178,6 +179,7 @@ public partial class DockWindow : Window
         _viewModel.AppearanceChanged += (_, _) => ApplyTheme();
         _viewModel.LayoutInvalidated += (_, _) => QueueReposition();
         _host.PlacementInvalidated += OnPlacementInvalidated;
+        _trayHost.MenuOpened += OnTrayMenuOpened;
         _tracker.Changed += OnWindowsChanged;
         _tracker.ForegroundMoved += OnWindowsChanged;
         WidgetViewModel.CardRequested += OnCardRequested;
@@ -281,6 +283,7 @@ public partial class DockWindow : Window
         (_stripCapture as IDisposable)?.Dispose();
         (_behindCapture as IDisposable)?.Dispose();
         _host.PlacementInvalidated -= OnPlacementInvalidated;
+        _trayHost.MenuOpened -= OnTrayMenuOpened;
         _tracker.Changed -= OnWindowsChanged;
         _tracker.ForegroundMoved -= OnWindowsChanged;
         WidgetViewModel.CardRequested -= OnCardRequested;
@@ -1043,7 +1046,7 @@ public partial class DockWindow : Window
         base.OnPreviewMouseRightButtonUp(e);
         if (FindAncestor(e.OriginalSource as DependencyObject, fe => fe is Controls.TrayIconButton) is not null)
         {
-            return; // the app shows its own menu
+            return; // the app opens its own menu
         }
 
         e.Handled = true;
@@ -1051,7 +1054,7 @@ public partial class DockWindow : Window
         _card.CloseCard();
 
         var source = e.OriginalSource as DependencyObject;
-        var menu = new ContextMenu();
+        var menu = GlassMenu.Create(_viewModel.CardBrushes);
 
         if (FindAppItem(source) is { } appElement && appElement.DataContext is AppItemViewModel app
             && FindTile(source)?.DataContext is AppsWidget apps)
@@ -1113,19 +1116,26 @@ public partial class DockWindow : Window
     /// already has it. When the menu closes without anything else taking focus, the window that
     /// had it before gets it back.
     /// </summary>
-    private void OpenMenu(ContextMenu menu)
+    /// <param name="previous">The window to give the focus back to, if not the one that has it now.</param>
+    /// <param name="afterChoice">Awaited before that.</param>
+    private void OpenMenu(ContextMenu menu, IntPtr? previous = null, Func<Task>? afterChoice = null)
     {
-        var previous = GetForegroundWindow();
+        var back = previous ?? GetForegroundWindow();
         ForceForeground(_hwnd);
 
         void OnClosed(object? sender, RoutedEventArgs e)
         {
             menu.Closed -= OnClosed;
-            Dispatcher.BeginInvoke(() =>
+            Dispatcher.BeginInvoke(async () =>
             {
-                if (GetForegroundWindow() == _hwnd && previous != IntPtr.Zero && previous != _hwnd && IsWindow(previous))
+                if (afterChoice is not null)
                 {
-                    SetForegroundWindow(previous);
+                    await afterChoice(); // the app may bring a window to the front first
+                }
+
+                if (GetForegroundWindow() == _hwnd && back != IntPtr.Zero && back != _hwnd && IsWindow(back))
+                {
+                    SetForegroundWindow(back);
                 }
             }, DispatcherPriority.ApplicationIdle);
         }
@@ -1136,11 +1146,32 @@ public partial class DockWindow : Window
         menu.IsOpen = true;
     }
 
+    /// <summary>Shows the menu a background app opened for its icon, with the app's own texts.</summary>
+    private void OnTrayMenuOpened(object? sender, TrayMenuOpened e)
+    {
+        if (e.Source != this && e.Source != _card)
+        {
+            return; // clicked on another display's bar
+        }
+
+        Task? running = null;
+        var menu = GlassMenu.Create(_viewModel.CardBrushes);
+        GlassMenu.Fill(menu, e.Items, path => running = _trayHost.ChooseAsync(e, path));
+        OpenMenu(menu, e.FocusBefore, async () =>
+        {
+            if (running is not null)
+            {
+                await running;
+                await Task.Delay(300);
+            }
+        });
+    }
+
     /// <summary>
     /// SetForegroundWindow is refused at times (foreground lock). Joining the input of the thread
     /// that has the foreground for the call lets it through.
     /// </summary>
-    private static void ForceForeground(IntPtr hwnd)
+    internal static void ForceForeground(IntPtr hwnd)
     {
         if (SetForegroundWindow(hwnd) && GetForegroundWindow() == hwnd)
         {

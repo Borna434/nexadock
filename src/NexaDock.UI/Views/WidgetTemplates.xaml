@@ -434,6 +434,22 @@
                     </Style>
                 </TextBlock.Style>
             </TextBlock>
+            <StackPanel Visibility="{Binding HasGpu, Converter={StaticResource BoolToVisibility}}">
+                <TextBlock Text="{l:Loc system.busyGpu}" Style="{StaticResource Card.Label}" FontWeight="SemiBold" Margin="0,12,0,2" />
+                <ItemsControl ItemsSource="{Binding TopGpu}" ItemTemplate="{StaticResource ProcessRow}" />
+                <TextBlock Text="{Binding GpuListStatus}" Margin="0,2,0,0">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock" BasedOn="{StaticResource Card.Label}">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding TopGpu.Count}" Value="0">
+                                    <Setter Property="Visibility" Value="Visible" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+            </StackPanel>
             <TextBlock Text="{l:Loc system.busyMemory}" Style="{StaticResource Card.Label}" FontWeight="SemiBold" Margin="0,12,0,2" />
             <ItemsControl ItemsSource="{Binding TopMemory}" ItemTemplate="{StaticResource ProcessRow}" />
             <Grid Margin="0,12,0,0">
@@ -637,9 +653,6 @@
                     <TextBlock Text="{Binding BatteryText}" Style="{StaticResource Bar.SubText}" Margin="4,0,0,0" VerticalAlignment="Center" />
                 </StackPanel>
             </Button>
-            <Button Style="{StaticResource Bar.GlyphButton}" Content="{Binding PowerGlyph}" Command="{Binding OpenBatteryCommand}"
-                    ToolTip="{l:Loc cc.power}" Width="28" Height="28" FontSize="14"
-                    Visibility="{Binding ShowPowerButton, Converter={StaticResource BoolToVisibility}}" />
             <Button Style="{StaticResource Bar.GlyphButton}" Content="{Binding GearGlyph}" Command="{Binding OpenQuickSettingsCommand}"
                     ToolTip="{l:Loc control.quickSettings}" Width="28" Height="28" FontSize="13" />
             <Rectangle Width="1" Height="18" Fill="{DynamicResource Bar.Separator}" Margin="10,0,4,0" />
@@ -1068,6 +1081,31 @@
         </Setter>
     </Style>
 
+    <!-- The × on a picture: always there, and dark on its own plate so it shows on any screenshot. -->
+    <Style x:Key="Notes.RemoveImage" TargetType="Button">
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="AutomationProperties.Name" Value="{Binding ToolTip, RelativeSource={RelativeSource Self}}" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Width" Value="24" />
+        <Setter Property="Height" Value="24" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Grid Background="Transparent">
+                        <Ellipse x:Name="Plate" Fill="#D9101521" Stroke="#80FFFFFF" StrokeThickness="1" />
+                        <TextBlock Text="&#xE711;" FontFamily="{StaticResource IconFont}" FontSize="10" Foreground="White"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Plate" Property="Fill" Value="#FFD13438" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <DataTemplate x:Key="NotesWidget.Card" DataType="{x:Type w:NotesWidget}">
         <StackPanel Width="340" DataContext="{Binding Book}">
             <Grid>
@@ -1128,21 +1166,24 @@
                                         <Image Source="{Binding Thumbnail}" Stretch="Uniform" Height="72" RenderOptions.BitmapScalingMode="HighQuality" />
                                     </Border>
                                 </Button>
-                                <Button x:Name="Remove" Style="{StaticResource Bar.GlyphButton}" Content="&#xE711;" Width="20" Height="20" FontSize="9"
-                                        HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,3,3,0" Opacity="0"
-                                        Background="#CC101521" ToolTip="{l:Loc notes.removeImage}"
+                                <Button Style="{StaticResource Notes.RemoveImage}" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,4,4,0"
+                                        ToolTip="{l:Loc notes.removeImage}"
                                         Command="{Binding DataContext.RemoveImageCommand, RelativeSource={RelativeSource AncestorType=ScrollViewer}}"
                                         CommandParameter="{Binding}" />
                             </Grid>
-                            <DataTemplate.Triggers>
-                                <Trigger SourceName="Root" Property="IsMouseOver" Value="True">
-                                    <Setter TargetName="Remove" Property="Opacity" Value="1" />
-                                </Trigger>
-                            </DataTemplate.Triggers>
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
             </ScrollViewer>
+
+            <Border CornerRadius="8" Padding="10,4,4,4" Margin="0,4,0,0" Background="{DynamicResource Bar.TileFill}"
+                    BorderBrush="{DynamicResource Bar.TileRim}" BorderThickness="1"
+                    Visibility="{Binding CanRestoreImage, Converter={StaticResource BoolToVisibility}}">
+                <DockPanel>
+                    <Button DockPanel.Dock="Right" Style="{StaticResource Card.Button}" Padding="10,3" Content="{l:Loc notes.undo}" Command="{Binding RestoreImageCommand}" />
+                    <TextBlock Text="{l:Loc notes.imageRemoved}" Style="{StaticResource Card.Body}" FontSize="12" VerticalAlignment="Center" />
+                </DockPanel>
+            </Border>
 
             <Grid Margin="0,8,0,0">
                 <ItemsControl ItemsSource="{Binding Colors}" VerticalAlignment="Center">
@@ -1344,31 +1385,6 @@
         </StackPanel>
     </DataTemplate>
 
-    <DataTemplate x:Key="RecycleBinWidget.Tile" DataType="{x:Type w:RecycleBinWidget}">
-        <StackPanel Orientation="Horizontal" VerticalAlignment="Center" ToolTip="{Binding DetailText}">
-            <TextBlock Text="{Binding Glyph}" FontFamily="{StaticResource IconFont}" FontSize="15" Foreground="{DynamicResource Bar.Foreground}" VerticalAlignment="Center" />
-            <TextBlock x:Name="Count" Text="{Binding CountText}" Style="{StaticResource Bar.Text}" FontSize="12" FontWeight="SemiBold" Margin="6,0,0,0" VerticalAlignment="Center" />
-        </StackPanel>
-        <DataTemplate.Triggers>
-            <DataTrigger Binding="{Binding IsEmpty}" Value="True">
-                <Setter TargetName="Count" Property="Visibility" Value="Collapsed" />
-            </DataTrigger>
-        </DataTemplate.Triggers>
-    </DataTemplate>
-
-    <DataTemplate x:Key="RecycleBinWidget.Card" DataType="{x:Type w:RecycleBinWidget}">
-        <StackPanel Width="260">
-            <TextBlock Text="{l:Loc widget.recyclebin.name}" Style="{StaticResource Card.Title}" />
-            <TextBlock Text="{Binding DetailText}" Style="{StaticResource Card.Body}" Margin="0,6,0,14" />
-            <StackPanel Orientation="Horizontal">
-                <Button Style="{StaticResource Card.Button}" Content="{l:Loc bin.open}" Command="{Binding OpenCommand}" Margin="0,0,8,0" />
-                <Button Style="{StaticResource Card.Button}" Content="{l:Loc bin.emptyAction}" Command="{Binding EmptyCommand}"
-                        IsEnabled="{Binding IsEmpty, Converter={StaticResource InverseBool}}" />
-            </StackPanel>
-            <TextBlock Text="{l:Loc bin.confirmNote}" Style="{StaticResource Card.Label}" FontSize="11" Margin="0,10,0,0" TextWrapping="Wrap" TextTrimming="None" />
-        </StackPanel>
-    </DataTemplate>
-
 
     <!-- Device battery ======================================================================== -->
     <!-- A pair of AirPods, drawn as an outline in the style of the bar's icons. -->
@@ -1546,8 +1562,32 @@
         <GradientStop Color="#E5734A" Offset="1" />
     </LinearGradientBrush>
 
-    <DataTemplate x:Key="ClaudeWidget.Tile" DataType="{x:Type w:ClaudeWidget}">
-        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+    <Style x:Key="Ai.Tab" TargetType="Button" BasedOn="{StaticResource Bar.PlainButton}">
+        <Setter Property="b:HoverMotion.IsEnabled" Value="False" />
+        <Setter Property="Margin" Value="0,0,6,6" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="Bd" CornerRadius="12" Padding="10,4" Background="{DynamicResource Bar.Track}"
+                            BorderBrush="{DynamicResource Bar.TileRim}" BorderThickness="1">
+                        <ContentPresenter />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource Bar.HoverFill}" />
+                        </Trigger>
+                        <DataTrigger Binding="{Binding IsActive}" Value="True">
+                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource Bar.HoverFill}" />
+                            <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource SparkleBrush}" />
+                        </DataTrigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <DataTemplate x:Key="AiUsageWidget.Tile" DataType="{x:Type w:AiUsageWidget}">
+        <StackPanel Orientation="Horizontal" VerticalAlignment="Center" ToolTip="{Binding ServiceTitle}">
             <Grid Width="30" Height="30">
                 <c:RingGauge Value="{Binding RingValue}" StrokeThickness="2.5" Track="{DynamicResource Bar.Track}" Fill="{StaticResource SparkleBrush}" />
                 <Path Data="{StaticResource SparkleGeometry}" Fill="{StaticResource SparkleBrush}" Stretch="Uniform" Width="15" Height="15" />
@@ -1559,51 +1599,62 @@
         </StackPanel>
     </DataTemplate>
 
-    <DataTemplate x:Key="ClaudeWidget.Card" DataType="{x:Type w:ClaudeWidget}">
+    <DataTemplate x:Key="AiUsageWidget.Card" DataType="{x:Type w:AiUsageWidget}">
         <StackPanel Width="300">
             <Grid>
                 <StackPanel Orientation="Horizontal">
                     <Path Data="{StaticResource SparkleGeometry}" Fill="{StaticResource SparkleBrush}" Stretch="Uniform" Width="18" Height="18" VerticalAlignment="Center" />
-                    <TextBlock Text="Claude" Style="{StaticResource Card.Title}" Margin="8,0,0,0" />
+                    <TextBlock Text="{Binding ServiceTitle}" Style="{StaticResource Card.Title}" Margin="8,0,0,0" MaxWidth="236" />
                 </StackPanel>
                 <Button Style="{StaticResource Bar.GlyphButton}" Width="26" Height="26" FontSize="11" HorizontalAlignment="Right"
                         Content="&#xE72C;" Command="{Binding RefreshCommand}" ToolTip="{l:Loc common.refresh}" />
             </Grid>
+            <!-- The AI services found on this PC -->
+            <ItemsControl ItemsSource="{Binding Services}" Margin="0,10,0,0" Visibility="{Binding HasSeveralServices, Converter={StaticResource BoolToVisibility}}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="{x:Type w:AiServiceTab}">
+                        <Button Style="{StaticResource Ai.Tab}" AutomationProperties.Name="{Binding Name}"
+                                Command="{Binding DataContext.PickCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}">
+                            <TextBlock Text="{Binding Name}" Style="{StaticResource Bar.Text}" FontSize="11.5" VerticalAlignment="Center" />
+                        </Button>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
             <TextBlock Text="{Binding StatusText}" Style="{StaticResource Card.Label}" TextWrapping="Wrap" TextTrimming="None" Margin="0,8,0,0"
                        Visibility="{Binding StatusText, Converter={StaticResource NonEmptyToVisibility}}" />
 
-            <!-- Plan limits, as Claude reports them -->
+            <!-- Plan limits, as the service reports them -->
             <Border CornerRadius="12" Padding="14,12" Margin="0,12,0,0" Background="{DynamicResource Bar.TileFill}"
                     BorderBrush="{DynamicResource Bar.TileRim}" BorderThickness="1" Visibility="{Binding HasLimits, Converter={StaticResource BoolToVisibility}}">
                 <StackPanel>
                     <TextBlock Text="{l:Loc claude.limits}" Style="{StaticResource Card.Label}" />
-                    <StackPanel Margin="0,10,0,0" Visibility="{Binding HasFiveHour, Converter={StaticResource BoolToVisibility}}">
-                        <Grid>
-                            <TextBlock Text="{l:Loc claude.fiveHour}" Style="{StaticResource Card.Body}" VerticalAlignment="Bottom" />
-                            <TextBlock Text="{Binding FiveHourText}" Style="{StaticResource Bar.Text}" FontFamily="{StaticResource DisplayFont}" FontSize="24" FontWeight="SemiBold" HorizontalAlignment="Right" />
-                        </Grid>
-                        <Border Style="{StaticResource Card.Progress}" Margin="0,4,0,0">
-                            <Border CornerRadius="3" Background="{StaticResource SparkleBrush}" RenderTransformOrigin="0,0.5">
-                                <Border.RenderTransform><ScaleTransform ScaleX="{Binding FiveHourPercent, Converter={StaticResource PercentToScale}}" /></Border.RenderTransform>
-                            </Border>
-                        </Border>
-                        <TextBlock Text="{Binding FiveHourReset}" Style="{StaticResource Card.Label}" FontSize="11" Margin="0,4,0,0" />
-                    </StackPanel>
-                    <StackPanel Margin="0,10,0,0" Visibility="{Binding HasWeekly, Converter={StaticResource BoolToVisibility}}">
-                        <Grid>
-                            <TextBlock Text="{l:Loc claude.weekly}" Style="{StaticResource Card.Body}" VerticalAlignment="Bottom" />
-                            <TextBlock Text="{Binding WeeklyText}" Style="{StaticResource Bar.Text}" FontFamily="{StaticResource DisplayFont}" FontSize="24" FontWeight="SemiBold" HorizontalAlignment="Right" />
-                        </Grid>
-                        <Border Style="{StaticResource Card.Progress}" Margin="0,4,0,0">
-                            <Border CornerRadius="3" Background="{StaticResource SparkleBrush}" RenderTransformOrigin="0,0.5">
-                                <Border.RenderTransform><ScaleTransform ScaleX="{Binding WeeklyPercent, Converter={StaticResource PercentToScale}}" /></Border.RenderTransform>
-                            </Border>
-                        </Border>
-                        <TextBlock Text="{Binding WeeklyReset}" Style="{StaticResource Card.Label}" FontSize="11" Margin="0,4,0,0" />
-                    </StackPanel>
+                    <ItemsControl ItemsSource="{Binding Limits}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="{x:Type w:LimitRow}">
+                                <StackPanel Margin="0,10,0,0">
+                                    <Grid>
+                                        <TextBlock Text="{Binding Label}" Style="{StaticResource Card.Body}" VerticalAlignment="Bottom" />
+                                        <TextBlock Text="{Binding Text}" Style="{StaticResource Bar.Text}" FontFamily="{StaticResource DisplayFont}" FontSize="24" FontWeight="SemiBold" HorizontalAlignment="Right" />
+                                    </Grid>
+                                    <Border Style="{StaticResource Card.Progress}" Margin="0,4,0,0">
+                                        <Border CornerRadius="3" Background="{StaticResource SparkleBrush}" RenderTransformOrigin="0,0.5">
+                                            <Border.RenderTransform><ScaleTransform ScaleX="{Binding Percent, Converter={StaticResource PercentToScale}}" /></Border.RenderTransform>
+                                        </Border>
+                                    </Border>
+                                    <TextBlock Text="{Binding Reset}" Style="{StaticResource Card.Label}" FontSize="11" Margin="0,4,0,0"
+                                               Visibility="{Binding Reset, Converter={StaticResource NonEmptyToVisibility}}" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
                 </StackPanel>
             </Border>
 
+            <!-- What the logs on this PC say -->
+            <StackPanel Visibility="{Binding HasHistory, Converter={StaticResource BoolToVisibility}}">
             <!-- Current 5-hour window -->
             <Border CornerRadius="12" Padding="14,12" Margin="0,12,0,0" Background="{DynamicResource Bar.TileFill}"
                     BorderBrush="{DynamicResource Bar.TileRim}" BorderThickness="1">
@@ -1613,7 +1664,7 @@
                         <Grid Margin="0,4,0,0">
                             <StackPanel>
                                 <TextBlock Text="{Binding SessionTokens}" Style="{StaticResource Bar.Text}" FontFamily="{StaticResource DisplayFont}" FontSize="30" FontWeight="SemiBold" />
-                                <TextBlock Text="{l:Loc claude.tokens}" Style="{StaticResource Card.Label}" />
+                                <TextBlock Text="{l:Loc claude.tokens}" Style="{StaticResource Card.Label}" Margin="0,0,66,0" TextWrapping="Wrap" TextTrimming="None" />
                             </StackPanel>
                             <Grid Width="58" Height="58" HorizontalAlignment="Right" ToolTip="{l:Loc claude.windowTip}">
                                 <c:RingGauge Value="{Binding WindowProgress}" StrokeThickness="5" Track="{DynamicResource Bar.Track}" Fill="{StaticResource SparkleBrush}" />
@@ -1678,7 +1729,10 @@
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
 
-            <TextBlock Text="{l:Loc claude.note}" Style="{StaticResource Card.Label}" FontSize="10.5" Margin="0,12,0,0" TextWrapping="Wrap" TextTrimming="None" />
+            </StackPanel>
+
+            <TextBlock Text="{Binding NoteText}" Style="{StaticResource Card.Label}" FontSize="10.5" Margin="0,12,0,0" TextWrapping="Wrap" TextTrimming="None"
+                       Visibility="{Binding NoteText, Converter={StaticResource NonEmptyToVisibility}}" />
         </StackPanel>
     </DataTemplate>
 
@@ -2241,7 +2295,7 @@
 
             <!-- Battery ................................................................... -->
             <StackPanel Visibility="{Binding IsBatteryPanel, Converter={StaticResource BoolToVisibility}}">
-                <TextBlock Text="{Binding PowerTitle}" Style="{StaticResource Card.Title}" />
+                <TextBlock Text="{l:Loc cc.battery}" Style="{StaticResource Card.Title}" />
                 <StackPanel Orientation="Horizontal" Margin="0,12,0,0" Visibility="{Binding HasBattery, Converter={StaticResource BoolToVisibility}}">
                     <TextBlock Text="{Binding BatteryGlyph}" FontFamily="{StaticResource IconFont}" FontSize="26" Foreground="{DynamicResource Bar.Foreground}" VerticalAlignment="Center" />
                     <StackPanel Margin="12,0,0,0" VerticalAlignment="Center">
@@ -2251,8 +2305,6 @@
                 </StackPanel>
                 <TextBlock Text="{l:Loc cc.saverOn}" Style="{StaticResource Card.Label}" Margin="0,8,0,0" Foreground="{DynamicResource Bar.Warning}"
                            Visibility="{Binding SaverOn, Converter={StaticResource BoolToVisibility}}" />
-                <TextBlock Text="{l:Loc cc.powerHint}" Style="{StaticResource Card.Label}" FontSize="11" TextWrapping="Wrap" TextTrimming="None" Margin="0,8,0,0"
-                           Visibility="{Binding HasBattery, Converter={StaticResource InverseBoolToVisibility}}" />
                 <StackPanel Visibility="{Binding HasPowerModes, Converter={StaticResource BoolToVisibility}}">
                     <TextBlock Text="{l:Loc cc.powerMode}" Style="{StaticResource Card.Section}" />
                     <UniformGrid Columns="3">

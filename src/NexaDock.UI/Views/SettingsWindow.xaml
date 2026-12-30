@@ -70,6 +70,7 @@
 
         <Style x:Key="ThemeCard" TargetType="RadioButton">
             <Setter Property="GroupName" Value="Theme" />
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
             <Setter Property="Margin" Value="0,0,8,8" />
             <Setter Property="Cursor" Value="Hand" />
             <Setter Property="Template">

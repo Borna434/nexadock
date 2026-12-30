@@ -14,12 +14,12 @@ public class WidgetArrangerTests
     {
         // The layout from before Phase 4 (and the one on the user's bar).
         var old = Layout("apps", "spacer", "nowplaying", "system", "weather", "controlcenter", "calendar", "clock",
-                         "claude", "notes", "pulse", "recyclebin");
+                         "claude", "notes", "pulse");
 
         var arranged = WidgetArranger.Arrange(old);
 
         Assert.Equal(
-            ["weather", "claude", "notes", "nowplaying", "apps", "pulse", "system", "controlcenter", "recyclebin", "clock"],
+            ["weather", "claude", "notes", "nowplaying", "apps", "pulse", "system", "controlcenter", "clock"],
             Types(arranged));
     }
 

@@ -9,6 +9,7 @@ using NexaDock.Core;
 using NexaDock.Core.Abstractions;
 using NexaDock.Core.Layout;
 using NexaDock.Core.Settings;
+using NexaDock.Core.Tray;
 using NexaDock.Infrastructure;
 using NexaDock.Infrastructure.Diagnostics;
 using NexaDock.Infrastructure.Logging;
@@ -154,10 +155,16 @@ public partial class App : Application
         services.AddSingleton<LauncherWindow>();
         services.AddSingleton<NexaDock.Core.Updates.IUpdateSource, NexaDock.Infrastructure.Updates.GitHubUpdateSource>();
         services.AddSingleton<UpdateService>();
+        services.AddSingleton<ITrayMenuReader, TrayMenuReader>();
         services.AddSingleton<TrayIconHost>();
         services.AddSingleton<NexaDock.UI.Widgets.NoteBookModel>();
-        services.AddSingleton<NexaDock.Core.Usage.IClaudeUsageSource, NexaDock.Infrastructure.Usage.ClaudeLogReader>();
+        services.AddSingleton<NexaDock.Core.Usage.ITokenUsageSource, NexaDock.Infrastructure.Usage.ClaudeLogReader>();
         services.AddSingleton<NexaDock.Core.Usage.IClaudeLimitsSource, NexaDock.Infrastructure.Usage.ClaudeLimitsClient>();
+        services.AddSingleton<NexaDock.Core.Usage.IAiService, NexaDock.Infrastructure.Usage.ClaudeService>(); // the order the card shows
+        services.AddSingleton<NexaDock.Core.Usage.IAiService>(sp => new NexaDock.Infrastructure.Usage.ChatGptService(sp.GetService<ILogger<NexaDock.Infrastructure.Usage.ChatGptService>>()));
+        services.AddSingleton<NexaDock.Core.Usage.IAiService>(sp => new NexaDock.Infrastructure.Usage.CopilotService(sp.GetService<ILogger<NexaDock.Infrastructure.Usage.CopilotService>>()));
+        services.AddSingleton<NexaDock.Core.Usage.IAiService>(sp => new NexaDock.Infrastructure.Usage.CursorService(sp.GetService<ILogger<NexaDock.Infrastructure.Usage.CursorService>>()));
+        services.AddSingleton<NexaDock.Core.Usage.IAiService>(sp => new NexaDock.Infrastructure.Usage.GrokService(sp.GetService<ILogger<NexaDock.Infrastructure.Usage.GrokService>>()));
         services.AddSingleton<ProfileCoordinator>();
         services.AddSingleton<SettingsService>();
         services.AddSingleton<ISettingsService>(sp => sp.GetRequiredService<SettingsService>());

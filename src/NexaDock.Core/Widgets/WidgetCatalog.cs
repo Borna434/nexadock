@@ -50,13 +50,12 @@ public static class WidgetTypes
     public const string Microphone = "microphone";
     public const string Network = "network";
     public const string Storage = "storage";
-    public const string RecycleBin = "recyclebin";
     public const string Keyboard = "keyboard";
     public const string QuickToggles = "quicktoggles";
     public const string Brightness = "brightness";
 
     // Phase 3.5
-    public const string Claude = "claude";
+    public const string Claude = "claude"; // every AI service since 0.13; the ID stays, so saved bars keep the widget
 
     // Phase 4
     public const string Agenda = "agenda";
@@ -87,7 +86,7 @@ public static class WidgetCatalog
         new(WidgetTypes.DayProgress, "Day Progress", WidgetCategory.Clocks,
             "How much of today, the week and the year is behind you.", Glyph(0xE916)),
         new(WidgetTypes.System, "CPU, GPU & Memory", WidgetCategory.System,
-            "Processor, memory and graphics card load as rings, and the card's temperature; opens the busiest apps.", Glyph(0xE9D9)),
+            "Processor, graphics card and memory load as rings, and the card's temperature; opens the busiest apps.", Glyph(0xE9D9)),
         new(WidgetTypes.ControlCenter, "Control Center", WidgetCategory.System,
             "Network, sound and battery icons, each with its own panel: Wi-Fi, output and app mixer, power mode.", Glyph(0xE713)),
         new(WidgetTypes.NowPlaying, "Now Playing", WidgetCategory.Media,
@@ -134,16 +133,14 @@ public static class WidgetCatalog
             "Display brightness slider (laptop screens and DDC/CI monitors).", Glyph(0xE706)),
         new(WidgetTypes.Tray, "Notification Icons", WidgetCategory.Apps,
             "Icons of apps running in the background (Discord, Steam…); click, right-click and pin them as on the taskbar.", Glyph(0xE70E)),
-        new(WidgetTypes.RecycleBin, "Recycle Bin", WidgetCategory.Apps,
-            "What the bin holds; open it or empty it.", Glyph(0xE74D)),
         new(WidgetTypes.Power, "Shut Down", WidgetCategory.System,
             "A small power button at the left end that shuts the computer down. It asks first, unless you turn that off in Settings.", Glyph(0xE7E8)),
         new(WidgetTypes.DeviceBattery, "Device Battery", WidgetCategory.System,
             "Battery of wireless mice, headsets, controllers and other Bluetooth devices, without the makers' software.", Glyph(0xE962)),
 
         // AI
-        new(WidgetTypes.Claude, "Claude", WidgetCategory.AI,
-            "Claude Code usage in the current 5-hour session, today and this week, read from local logs.", Glyph(0xE945)),
+        new(WidgetTypes.Claude, "AI Usage", WidgetCategory.AI,
+            "How much of your AI plan is used and when it resets: Claude, ChatGPT, GitHub Copilot, Cursor or Grok.", Glyph(0xE945)),
     ];
 
     /// <summary>Segoe Fluent Icons glyph from its code point.</summary>

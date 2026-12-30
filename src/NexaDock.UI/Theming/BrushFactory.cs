@@ -51,6 +51,9 @@ public sealed class GlassBrushes
     public required Brush TileRim { get; init; }
     public required Brush TileHover { get; init; }
     public required Brush HoverFill { get; init; }
+
+    /// <summary>The glass of menus: the bar's colours, solid enough to read long lists over anything.</summary>
+    public required Brush Menu { get; init; }
     public required Brush Separator { get; init; }
     public required Brush Track { get; init; }
     public required Color ShadowColor { get; init; }
@@ -186,6 +189,8 @@ public sealed class GlassBrushes
             },
         };
 
+        var menu = new LinearGradientBrush(WithAlpha(top, 0.97), WithAlpha(bottom, 0.97), 90);
+
         var hoverBase = dark ? highlight : fg;
         return new GlassBrushes
         {
@@ -211,6 +216,7 @@ public sealed class GlassBrushes
             Notes = Widgets.NoteTab.Palette.Select(c => Readable(c.ToString(System.Globalization.CultureInfo.InvariantCulture))).ToList(),
             TileFill = Freeze(tileFill),
             TileRim = Freeze(tileRim),
+            Menu = Freeze(menu),
             TileHover = Freeze(new SolidColorBrush(WithAlpha(hoverBase, dark ? 0.20 : 0.10))),
             HoverFill = Freeze(new LinearGradientBrush(WithAlpha(hoverBase, dark ? 0.20 : 0.10), WithAlpha(hoverBase, dark ? 0.09 : 0.05), 90)),
             Separator = Freeze(new SolidColorBrush(WithAlpha(fg, 0.16))),
@@ -258,6 +264,7 @@ public static class ThemeResources
         target["Bar.TileRim"] = b.TileRim;
         target["Bar.TileHover"] = b.TileHover;
         target["Bar.HoverFill"] = b.HoverFill;
+        target["Bar.Menu"] = b.Menu;
         target["Bar.Separator"] = b.Separator;
         target["Bar.Track"] = b.Track;
         target["Bar.Tint"] = b.Tint;

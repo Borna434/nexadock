@@ -90,6 +90,46 @@ public class ProductivityWidgetTests
     }
 
     [Fact]
+    public void A_deleted_picture_can_be_brought_back_until_the_notes_close()
+    {
+        var folder = Path.Combine(Path.GetTempPath(), "nexadock-tests", Guid.NewGuid().ToString("N"));
+        try
+        {
+            var store = new MemoryStore();
+            var model = new NoteBookModel(store, new AppDataLocation(folder));
+            foreach (byte b in new byte[] { 1, 2, 3 })
+            {
+                model.PasteImageCommand.Execute(new[] { b });
+            }
+
+            var second = model.Active.Images[1];
+            model.RemoveImageCommand.Execute(second);
+            Assert.Equal(2, model.Active.Images.Count);
+            Assert.True(model.CanRestoreImage);
+            Assert.True(File.Exists(second.Path));
+
+            model.RestoreImageCommand.Execute(null);
+            Assert.Same(second, model.Active.Images[1]); // back in its old place
+            Assert.False(model.CanRestoreImage);
+
+            var first = model.Active.Images[0];
+            model.RemoveImageCommand.Execute(first);
+            model.RemoveImageCommand.Execute(second); // only the last one can be brought back
+            Assert.False(File.Exists(first.Path));
+            Assert.True(File.Exists(second.Path));
+
+            model.Flush();
+            Assert.False(File.Exists(second.Path));
+            Assert.False(model.CanRestoreImage);
+            Assert.Single(NoteBook.Load(store.Get(BookKey), null).Notes[0].Images);
+        }
+        finally
+        {
+            Directory.Delete(folder, true);
+        }
+    }
+
+    [Fact]
     public void Tasks_added_on_two_bars_are_all_kept()
     {
         var store = new MemoryStore();

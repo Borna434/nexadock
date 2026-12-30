@@ -80,6 +80,11 @@ public sealed partial class SystemWidget : WidgetViewModel
 
     public ObservableCollection<ProcessUsage> TopMemory { get; } = [];
 
+    public ObservableCollection<ProcessUsage> TopGpu { get; } = [];
+
+    /// <summary>What the graphics card list says while it is empty: still measuring, or nothing uses the card.</summary>
+    [ObservableProperty] private string _gpuListStatus = string.Empty;
+
     public override void Start()
     {
         _monitor.Sample(); // prime the CPU delta
@@ -119,6 +124,37 @@ public sealed partial class SystemWidget : WidgetViewModel
         }
     }
 
+    private bool _gpuAppsBusy;
+    private bool _gpuAppsMeasured; // the first reading after opening is only the starting point
+
+    /// <summary>The apps that use the graphics card, read only while the card is open.</summary>
+    private async Task UpdateGpuAppsAsync()
+    {
+        if (_gpuAppsBusy)
+        {
+            return;
+        }
+
+        _gpuAppsBusy = true;
+        try
+        {
+            var top = await Task.Run(() => _gpuMonitor.TopProcesses(5));
+            if (!IsCardOpen)
+            {
+                await Task.Run(_gpuMonitor.StopProcesses); // closed while reading
+                return;
+            }
+
+            Replace(TopGpu, top);
+            GpuListStatus = Loc.T(_gpuAppsMeasured ? "system.gpuIdle" : "system.collecting");
+            _gpuAppsMeasured = true;
+        }
+        finally
+        {
+            _gpuAppsBusy = false;
+        }
+    }
+
     private void Update()
     {
         var s = _monitor.Sample();
@@ -134,6 +170,7 @@ public sealed partial class SystemWidget : WidgetViewModel
         {
             Replace(TopCpu, _monitor.TopByCpu(5));
             Replace(TopMemory, _monitor.TopByMemory(5));
+            _ = UpdateGpuAppsAsync();
         }
     }
 
@@ -141,7 +178,19 @@ public sealed partial class SystemWidget : WidgetViewModel
     {
         _monitor.TopByCpu(5); // establish a baseline so the first refresh shows real numbers
         Replace(TopMemory, _monitor.TopByMemory(5));
+        TopGpu.Clear();
+        GpuListStatus = Loc.T("system.collecting");
+        _gpuAppsMeasured = false;
         _ = UpdateGpuAsync();
+        _ = UpdateGpuAppsAsync();
+    }
+
+    public override void OnCardClosed()
+    {
+        if (!_gpuAppsBusy)
+        {
+            _ = Task.Run(_gpuMonitor.StopProcesses);
+        }
     }
 
     private static void Replace(ObservableCollection<ProcessUsage> target, IReadOnlyList<ProcessUsage> items)
