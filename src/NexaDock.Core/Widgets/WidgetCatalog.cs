@@ -122,8 +122,8 @@ public static class WidgetCatalog
             "Mute or unmute your microphone for every app at once.", Glyph(0xE720)),
 
         // System
-        new(WidgetTypes.Network, "Network Speed", WidgetCategory.System,
-            "Download and upload speed with a live chart.", Glyph(0xE774)),
+        new(WidgetTypes.Network, "Network Activity", WidgetCategory.System,
+            "What your PC downloads and uploads right now, with a live chart.", Glyph(0xE774)),
         new(WidgetTypes.Storage, "Storage", WidgetCategory.System,
             "Free space on your drives, with usage bars.", Glyph(0xEDA2)),
         new(WidgetTypes.Keyboard, "Keyboard Layout", WidgetCategory.System,

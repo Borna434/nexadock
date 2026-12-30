@@ -67,7 +67,7 @@ without updates, and does not ask again for that version in that folder.
   | **Notes** | First line of the open note (+N for more) | Up to 12 coloured sticky notes as tabs; Ctrl+V pastes a screenshot, image files can be dropped in |
   | **Volume** | Level; scroll the mouse wheel to change it | Slider, mute, microphone mute, device name |
   | **Microphone** | Mic state; click to mute or unmute | — |
-  | **Network Speed** | Download and upload rates | 60-second live chart |
+  | **Network Activity** | What the PC downloads and uploads right now | 60-second live chart, highest rate in MB/s and Mbps |
   | **Storage** | Free space on the system drive | All drives with usage bars, Open This PC |
   | **Recycle Bin** | Item count | Open, Empty (Windows asks for confirmation) |
   | **Keyboard Layout** | Current layout (HR, EN…); click to switch | — |

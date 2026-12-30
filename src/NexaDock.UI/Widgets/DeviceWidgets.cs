@@ -200,7 +200,9 @@ public sealed partial class NetworkWidget : WidgetViewModel
     {
         var now = DateTime.UtcNow;
         var totals = _monitor.GetNetworkTotals();
-        if (_last is not null)
+
+        // A card that has just connected brings its whole history along: not traffic of this second.
+        if (_last is not null && _last.AdapterNames == totals.AdapterNames)
         {
             var seconds = Math.Max(0.2, (now - _lastAt).TotalSeconds);
             Push(_down, Math.Max(0, (totals.BytesReceived - _last.BytesReceived) / seconds));
@@ -229,7 +231,7 @@ public sealed partial class NetworkWidget : WidgetViewModel
         var peak = Math.Max(1024, Math.Max(_down.DefaultIfEmpty(0).Max(), _up.DefaultIfEmpty(0).Max()));
         DownPoints = Points(_down, peak);
         UpPoints = Points(_up, peak);
-        PeakText = Loc.F("network.peak", Rate(peak));
+        PeakText = Loc.F("network.peak", Rate(peak), Megabits(peak));
     }
 
     /// <summary>Maps samples into a 260×70 chart area (right-aligned, newest at the right edge).</summary>
@@ -247,6 +249,10 @@ public sealed partial class NetworkWidget : WidgetViewModel
         points.Freeze();
         return points;
     }
+
+    /// <summary>In the unit internet providers and speed tests use.</summary>
+    public static string Megabits(double bytesPerSecond) =>
+        bytesPerSecond * 8 / 1e6 is var m && m < 10 ? $"{m:0.0} Mbps" : $"{m:0} Mbps";
 
     public static string Rate(double bytesPerSecond) => bytesPerSecond switch
     {

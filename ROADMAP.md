@@ -29,7 +29,7 @@
       disk, busy CPU, finished Focus round or timer); dismiss until the condition recurs
 - [x] **Productivity:** Focus (Pomodoro), Timer, Stopwatch with laps, To-dos, Notes; cards accept
       keyboard input on demand
-- [x] **System:** Volume (wheel and slider), Microphone mute, Network Speed chart, Storage,
+- [x] **System:** Volume (wheel and slider), Microphone mute, Network Activity chart, Storage,
       Recycle Bin, Keyboard Layout, Quick Toggles (Wi-Fi, Bluetooth), Brightness (WMI and DDC/CI)
 - [x] **Language:** Croatian and English interface, switched live, with a test that keeps both
       complete

@@ -1263,6 +1263,7 @@
                 </Grid>
             </Border>
             <TextBlock Text="{Binding PeakText}" Style="{StaticResource Card.Label}" FontSize="11" Margin="0,6,0,0" />
+            <TextBlock Text="{l:Loc network.hint}" Style="{StaticResource Card.Label}" FontSize="11" TextWrapping="Wrap" TextTrimming="None" Margin="0,8,0,0" />
         </StackPanel>
     </DataTemplate>
 
