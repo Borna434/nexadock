@@ -59,6 +59,12 @@
         <Setter Property="Foreground" Value="{DynamicResource Bar.Secondary}" />
     </Style>
 
+    <Style x:Key="Card.Section" TargetType="TextBlock" BasedOn="{StaticResource Card.Label}">
+        <Setter Property="FontSize" Value="11" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Margin" Value="0,14,0,6" />
+    </Style>
+
     <Style x:Key="Card.Body" TargetType="TextBlock" BasedOn="{StaticResource Bar.Text}">
         <Setter Property="FontSize" Value="13" />
     </Style>
@@ -1245,15 +1251,42 @@
     <DataTemplate x:Key="NetworkWidget.Card" DataType="{x:Type w:NetworkWidget}">
         <StackPanel Width="280">
             <TextBlock Text="{l:Loc widget.network.name}" Style="{StaticResource Card.Title}" />
-            <TextBlock Text="{Binding Adapters}" Style="{StaticResource Card.Label}" Margin="0,2,0,12" TextTrimming="CharacterEllipsis" />
-            <Grid Margin="0,0,0,10">
+            <TextBlock Text="{Binding Adapters}" Style="{StaticResource Card.Label}" Margin="0,2,0,0" TextTrimming="CharacterEllipsis" />
+
+            <!-- How fast the internet can go (only measured on request) -->
+            <TextBlock Text="{l:Loc speed.title}" Style="{StaticResource Card.Section}" />
+            <Grid>
                 <StackPanel>
-                    <TextBlock Text="{l:Loc network.down}" Style="{StaticResource Card.Label}" />
-                    <TextBlock Text="{Binding DownText}" Style="{StaticResource Card.Title}" Foreground="{DynamicResource Bar.Good}" />
+                    <TextBlock Text="{l:Loc speed.down}" Style="{StaticResource Card.Label}" />
+                    <TextBlock Text="{Binding Speed.DownText}" Style="{StaticResource Card.Title}" FontSize="22" Foreground="{DynamicResource Bar.Good}" />
                 </StackPanel>
                 <StackPanel HorizontalAlignment="Right">
-                    <TextBlock Text="{l:Loc network.up}" Style="{StaticResource Card.Label}" HorizontalAlignment="Right" />
-                    <TextBlock Text="{Binding UpText}" Style="{StaticResource Card.Title}" Foreground="{DynamicResource Bar.Accent}" />
+                    <TextBlock Text="{l:Loc speed.up}" Style="{StaticResource Card.Label}" HorizontalAlignment="Right" />
+                    <TextBlock Text="{Binding Speed.UpText}" Style="{StaticResource Card.Title}" FontSize="22" Foreground="{DynamicResource Bar.Accent}" HorizontalAlignment="Right" />
+                </StackPanel>
+            </Grid>
+            <Border Style="{StaticResource Card.Progress}" Height="4" Margin="0,8,0,0" Visibility="{Binding Speed.IsRunning, Converter={StaticResource BoolToVisibility}}">
+                <Border CornerRadius="2" Background="{DynamicResource Bar.Accent}" RenderTransformOrigin="0,0.5">
+                    <Border.RenderTransform><ScaleTransform ScaleX="{Binding Speed.Percent, Converter={StaticResource PercentToScale}}" /></Border.RenderTransform>
+                </Border>
+            </Border>
+            <TextBlock Text="{Binding Speed.StatusText}" Style="{StaticResource Card.Label}" FontSize="11" TextWrapping="Wrap" TextTrimming="None" Margin="0,6,0,8" />
+            <Button Style="{StaticResource Card.Button}" Content="{l:Loc speed.start}" Command="{Binding Speed.StartCommand}"
+                    Visibility="{Binding Speed.IsRunning, Converter={StaticResource InverseBoolToVisibility}}" />
+            <Button Style="{StaticResource Card.Button}" Content="{l:Loc speed.stop}" Command="{Binding Speed.StopCommand}"
+                    Visibility="{Binding Speed.IsRunning, Converter={StaticResource BoolToVisibility}}" />
+            <TextBlock Text="{l:Loc speed.hint}" Style="{StaticResource Card.Label}" FontSize="11" TextWrapping="Wrap" TextTrimming="None" Margin="0,6,0,0" />
+
+            <!-- What the PC uses at this moment -->
+            <TextBlock Text="{l:Loc network.now}" Style="{StaticResource Card.Section}" />
+            <Grid Margin="0,0,0,6">
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="&#xE74B;" FontFamily="{StaticResource IconFont}" FontSize="10" Foreground="{DynamicResource Bar.Good}" VerticalAlignment="Center" />
+                    <TextBlock Text="{Binding DownText}" Style="{StaticResource Card.Body}" Margin="5,0,0,0" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                    <TextBlock Text="&#xE74A;" FontFamily="{StaticResource IconFont}" FontSize="10" Foreground="{DynamicResource Bar.Accent}" VerticalAlignment="Center" />
+                    <TextBlock Text="{Binding UpText}" Style="{StaticResource Card.Body}" Margin="5,0,0,0" />
                 </StackPanel>
             </Grid>
             <Border CornerRadius="8" Background="{DynamicResource Bar.Track}" Padding="10">
@@ -1263,7 +1296,6 @@
                 </Grid>
             </Border>
             <TextBlock Text="{Binding PeakText}" Style="{StaticResource Card.Label}" FontSize="11" Margin="0,6,0,0" />
-            <TextBlock Text="{l:Loc network.hint}" Style="{StaticResource Card.Label}" FontSize="11" TextWrapping="Wrap" TextTrimming="None" Margin="0,8,0,0" />
         </StackPanel>
     </DataTemplate>
 
@@ -2014,12 +2046,6 @@
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
-    </Style>
-
-    <Style x:Key="Card.Section" TargetType="TextBlock" BasedOn="{StaticResource Card.Label}">
-        <Setter Property="FontSize" Value="11" />
-        <Setter Property="FontWeight" Value="SemiBold" />
-        <Setter Property="Margin" Value="0,14,0,6" />
     </Style>
 
     <Style x:Key="Card.Link" TargetType="Button" BasedOn="{StaticResource Bar.PlainButton}">

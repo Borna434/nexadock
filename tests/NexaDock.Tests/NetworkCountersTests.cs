@@ -1,5 +1,4 @@
 using NexaDock.Core.Devices;
-using NexaDock.UI.Widgets;
 
 namespace NexaDock.Tests;
 
@@ -31,12 +30,5 @@ public class NetworkCountersTests
         Assert.Equal(1300, NetworkCounters.Total([A("Ethernet", 1000, hardware: true), A("Wi-Fi", 300, hardware: true)]).BytesReceived);
         Assert.Equal(1000, NetworkCounters.Total([A("Virtual", 1000), A("Virtual-QoS", 1000, filter: true)]).BytesReceived);
         Assert.Equal(0, NetworkCounters.Total([]).BytesReceived);
-    }
-
-    [Fact]
-    public void Megabits_match_what_providers_and_speed_tests_write()
-    {
-        Assert.Equal("200 Mbps", NetworkWidget.Megabits(25_000_000));
-        Assert.Equal(1.6.ToString("0.0") + " Mbps", NetworkWidget.Megabits(200_000));
     }
 }

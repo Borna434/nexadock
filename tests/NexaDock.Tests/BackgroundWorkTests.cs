@@ -10,6 +10,7 @@ using NexaDock.UI.Widgets;
 namespace NexaDock.Tests;
 
 /// <summary>Games run on the same PC: nothing keeps ticking without a reason, slow reads leave the UI thread.</summary>
+[Collection("QuietMode")] // that state is shared by the whole app
 public class BackgroundWorkTests
 {
     private sealed class MemorySettings : ISettingsStore
@@ -195,6 +196,25 @@ public class BackgroundWorkTests
         finally
         {
             ClockTicker.Unsubscribe(OnTick);
+            QuietMode.Forget(bar);
+        }
+    }
+
+    [Fact]
+    public async Task A_game_stops_a_running_speed_test()
+    {
+        var center = SpeedTestTests.Center(new SpeedTestTests.FakeTest { Run = async ct => { await Task.Delay(Timeout.Infinite, ct); return null!; } });
+        var bar = new object();
+        var running = center.StartCommand.ExecuteAsync(null);
+        Assert.True(center.IsRunning);
+        QuietMode.Report(bar, hidden: true);
+        try
+        {
+            await running.WaitAsync(TimeSpan.FromSeconds(5));
+            Assert.False(center.IsRunning);
+        }
+        finally
+        {
             QuietMode.Forget(bar);
         }
     }

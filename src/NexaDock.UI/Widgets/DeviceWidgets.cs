@@ -162,7 +162,7 @@ public sealed partial class MicrophoneWidget : WidgetViewModel
     }
 }
 
-/// <summary>Download/upload speed with a 60-second chart.</summary>
+/// <summary>What the PC downloads and uploads right now with a 60-second chart, and a speed test on request.</summary>
 public sealed partial class NetworkWidget : WidgetViewModel
 {
     private const int History = 60;
@@ -173,15 +173,23 @@ public sealed partial class NetworkWidget : WidgetViewModel
     private NetworkTotals? _last;
     private DateTime _lastAt;
 
-    public NetworkWidget(WidgetPlacement placement, IStorageNetworkMonitor monitor)
+    public NetworkWidget(WidgetPlacement placement, IStorageNetworkMonitor monitor, SpeedTestCenter speed)
         : base(placement)
     {
         _monitor = monitor;
+        Speed = speed;
         _timer = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromSeconds(1) };
         _timer.Tick += (_, _) => { if (!QuietMode.IsActive) Sample(); };
     }
 
     public override bool HasCard => true;
+
+    /// <summary>The connection's real speed, shared by every bar.</summary>
+    public SpeedTestCenter Speed { get; }
+
+    public override void OnCardOpened() => Speed.Refresh();
+
+    public override void OnLanguageChanged() => Speed.Refresh();
 
     [ObservableProperty] private string _downText = "–";
     [ObservableProperty] private string _upText = "–";
@@ -231,7 +239,7 @@ public sealed partial class NetworkWidget : WidgetViewModel
         var peak = Math.Max(1024, Math.Max(_down.DefaultIfEmpty(0).Max(), _up.DefaultIfEmpty(0).Max()));
         DownPoints = Points(_down, peak);
         UpPoints = Points(_up, peak);
-        PeakText = Loc.F("network.peak", Rate(peak), Megabits(peak));
+        PeakText = Loc.F("network.peak", Rate(peak));
     }
 
     /// <summary>Maps samples into a 260×70 chart area (right-aligned, newest at the right edge).</summary>
@@ -249,10 +257,6 @@ public sealed partial class NetworkWidget : WidgetViewModel
         points.Freeze();
         return points;
     }
-
-    /// <summary>In the unit internet providers and speed tests use.</summary>
-    public static string Megabits(double bytesPerSecond) =>
-        bytesPerSecond * 8 / 1e6 is var m && m < 10 ? $"{m:0.0} Mbps" : $"{m:0} Mbps";
 
     public static string Rate(double bytesPerSecond) => bytesPerSecond switch
     {

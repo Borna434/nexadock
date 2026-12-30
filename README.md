@@ -67,7 +67,7 @@ without updates, and does not ask again for that version in that folder.
   | **Notes** | First line of the open note (+N for more) | Up to 12 coloured sticky notes as tabs; Ctrl+V pastes a screenshot, image files can be dropped in |
   | **Volume** | Level; scroll the mouse wheel to change it | Slider, mute, microphone mute, device name |
   | **Microphone** | Mic state; click to mute or unmute | — |
-  | **Network Activity** | What the PC downloads and uploads right now | 60-second live chart, highest rate in MB/s and Mbps |
+  | **Network Activity** | What the PC downloads and uploads right now | **Test speed** measures the real download and upload in MB/s; 60-second live chart of current use |
   | **Storage** | Free space on the system drive | All drives with usage bars, Open This PC |
   | **Recycle Bin** | Item count | Open, Empty (Windows asks for confirmation) |
   | **Keyboard Layout** | Current layout (HR, EN…); click to switch | — |
@@ -294,6 +294,8 @@ No client secret is needed; NexaDock uses PKCE.
 
 - **Weather:** only the city name you enter, and its coordinates, are sent to
   [Open-Meteo](https://open-meteo.com) (free, no account).
+- **Speed test:** only when you click **Test speed**. It downloads and uploads meaningless data with
+  Cloudflare's public test server (speed.cloudflare.com), which sees your IP address like any website.
 - **Google Calendar:** read-only access (`calendar.readonly`) through your own OAuth client.
   - Sign-in happens in your browser; NexaDock never sees your password.
   - The sign-in token and client secret are stored encrypted for your Windows account.

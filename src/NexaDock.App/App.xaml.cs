@@ -3,6 +3,8 @@ using System.Windows.Threading;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using NexaDock.Core.Network;
+using NexaDock.Infrastructure.Network;
 using NexaDock.Core;
 using NexaDock.Core.Abstractions;
 using NexaDock.Core.Layout;
@@ -176,6 +178,8 @@ public partial class App : Application
         services.AddSingleton<ISystemMonitor, SystemMonitor>();
         services.AddSingleton<IGpuMonitor, GpuMonitor>();
         services.AddSingleton<IWeatherService, OpenMeteoWeatherService>();
+        services.AddSingleton<ISpeedTest>(_ => new CloudflareSpeedTest());
+        services.AddSingleton<SpeedTestCenter>();
         services.AddSingleton<IMediaService, WinRtMediaService>();
         services.AddSingleton<IThumbnailService, DwmThumbnailService>();
         services.AddSingleton<ITaskbarController, TaskbarController>();

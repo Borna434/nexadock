@@ -123,7 +123,7 @@ public static class WidgetCatalog
 
         // System
         new(WidgetTypes.Network, "Network Activity", WidgetCategory.System,
-            "What your PC downloads and uploads right now, with a live chart.", Glyph(0xE774)),
+            "What your PC downloads and uploads right now, and a test of your internet speed.", Glyph(0xE774)),
         new(WidgetTypes.Storage, "Storage", WidgetCategory.System,
             "Free space on your drives, with usage bars.", Glyph(0xEDA2)),
         new(WidgetTypes.Keyboard, "Keyboard Layout", WidgetCategory.System,

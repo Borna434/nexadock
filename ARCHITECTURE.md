@@ -140,6 +140,7 @@ The taskbar is restored in each of these cases:
 | --- | --- | --- |
 | `IKeyValueStore` | `SqliteSettingsStore` | Local widget content (to-dos, notes) under `data.*` keys in the same database |
 | `IAudioService` | `CoreAudioService` | Default speaker volume and mute, microphone mute (Core Audio COM) |
+| `ISpeedTest` | `CloudflareSpeedTest` | Internet speed on request, four HTTP/1.1 connections to speed.cloudflare.com; `SpeedTestCenter` runs one at a time and stops it for games |
 | `IStorageNetworkMonitor` | `StorageNetworkMonitor` | Network byte counters, fixed drives, Recycle Bin (`SHQueryRecycleBin`, `SHEmptyRecycleBin` with the Windows confirmation) |
 | `IKeyboardLayoutService` | `KeyboardLayoutService` | Layout of the window in front; switching via `WM_INPUTLANGCHANGEREQUEST` |
 | `IRadioService` | `WinRtRadioService` | Wi-Fi and Bluetooth through `Windows.Devices.Radios` |

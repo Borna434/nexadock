@@ -23,7 +23,7 @@ public class NetworkWidgetTests
         next.Enqueue(new(1_000, 0, "Ethernet"));
         next.Enqueue(new(9_000_000_000, 0, "Ethernet, Wi-Fi"));
         next.Enqueue(new(9_000_000_000, 0, "Ethernet, Wi-Fi"));
-        using var w = new NetworkWidget(WidgetPlacement.Create(WidgetTypes.Network), monitor);
+        using var w = new NetworkWidget(WidgetPlacement.Create(WidgetTypes.Network), monitor, SpeedTestTests.Center(new SpeedTestTests.FakeTest()));
         var sample = typeof(NetworkWidget).GetMethod("Sample", BindingFlags.Instance | BindingFlags.NonPublic)!;
         for (var i = 0; i < 3; i++)
         {
