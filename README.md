@@ -57,7 +57,7 @@ without updates, and does not ask again for that version in that folder.
   | Now Playing | Cover art, title, play/pause | Large art, progress, previous/play/next |
   | Control Center | Network, sound, battery or power | Each icon opens its own panel: Wi-Fi networks and connections, output device and app mixer, battery and power mode; scroll for volume; the gear opens Quick Settings, the bell notifications |
   | Show Desktop | — | Hides or restores all windows |
-  | Shut Down | Faint power icon at the left end | "Shut down the computer?" (Settings › Position & behavior can turn the question off) |
+  | Shut Down | Power icon at the left end | "Shut down the computer?" (Settings › Position & behavior can turn the question off) |
   | Flexible Space | — | Pushes the following widgets to the far end of the bar |
   | **Pulse** | Appears only when something needs you | All alerts, with Dismiss |
   | **Focus** | Pomodoro ring, time left, start/pause | Big ring, skip, reset, focus and break length |

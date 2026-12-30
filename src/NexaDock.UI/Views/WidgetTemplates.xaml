@@ -648,15 +648,15 @@
                    VerticalAlignment="Center" ToolTip="{l:Loc widget.showdesktop.name}" />
     </DataTemplate>
 
-    <!-- Shut down: a faint glyph that only lights up under the pointer. -->
+    <!-- Shut down: a quiet glyph that lights up fully under the pointer. -->
     <DataTemplate x:Key="PowerWidget.Tile" DataType="{x:Type w:PowerWidget}">
         <Border x:Name="Hit" Background="Transparent" Padding="6,0" ToolTip="{l:Loc widget.power.name}" ToolTipService.InitialShowDelay="900">
             <TextBlock x:Name="Icon" Text="{Binding Glyph}" FontFamily="{StaticResource IconFont}" FontSize="12"
-                       Foreground="{DynamicResource Bar.Foreground}" Opacity="0.35" VerticalAlignment="Center" />
+                       Foreground="{DynamicResource Bar.Foreground}" Opacity="0.75" VerticalAlignment="Center" />
         </Border>
         <DataTemplate.Triggers>
             <Trigger SourceName="Hit" Property="IsMouseOver" Value="True">
-                <Setter TargetName="Icon" Property="Opacity" Value="0.9" />
+                <Setter TargetName="Icon" Property="Opacity" Value="1" />
             </Trigger>
         </DataTemplate.Triggers>
     </DataTemplate>
@@ -1000,7 +1000,34 @@
     <!-- Notes ================================================================================ -->
     <DataTemplate x:Key="NotesWidget.Tile" DataType="{x:Type w:NotesWidget}">
         <StackPanel Orientation="Horizontal" VerticalAlignment="Center" DataContext="{Binding Book}">
-            <TextBlock Text="&#xE70B;" FontFamily="{StaticResource IconFont}" FontSize="15" Foreground="{Binding Active.Brush}" VerticalAlignment="Center" />
+            <!-- The open note's colour, adjusted to the glass so yellow does not vanish on a light bar. -->
+            <TextBlock x:Name="NoteIcon" Text="&#xE70B;" FontFamily="{StaticResource IconFont}" FontSize="15" VerticalAlignment="Center">
+                <TextBlock.Style>
+                    <Style TargetType="TextBlock">
+                        <Setter Property="Foreground" Value="{DynamicResource Bar.Foreground}" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding Active.Color}" Value="0">
+                                <Setter Property="Foreground" Value="{DynamicResource Bar.Note0}" />
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding Active.Color}" Value="1">
+                                <Setter Property="Foreground" Value="{DynamicResource Bar.Note1}" />
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding Active.Color}" Value="2">
+                                <Setter Property="Foreground" Value="{DynamicResource Bar.Note2}" />
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding Active.Color}" Value="3">
+                                <Setter Property="Foreground" Value="{DynamicResource Bar.Note3}" />
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding Active.Color}" Value="4">
+                                <Setter Property="Foreground" Value="{DynamicResource Bar.Note4}" />
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding Active.Color}" Value="5">
+                                <Setter Property="Foreground" Value="{DynamicResource Bar.Note5}" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </TextBlock.Style>
+            </TextBlock>
             <TextBlock Text="{Binding Preview}" Style="{StaticResource Bar.Text}" FontSize="12.5" Margin="8,0,0,0" MaxWidth="170" VerticalAlignment="Center" />
             <Border CornerRadius="7" Padding="5,0" Height="15" Margin="6,0,0,0" VerticalAlignment="Center" Background="{DynamicResource Bar.Track}"
                     Visibility="{Binding CountText, Converter={StaticResource NonEmptyToVisibility}}">

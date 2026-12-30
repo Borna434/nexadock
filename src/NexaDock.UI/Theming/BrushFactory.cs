@@ -44,6 +44,9 @@ public sealed class GlassBrushes
 
     /// <summary>Outline that keeps white clouds visible on light glass; nothing on dark glass.</summary>
     public required Brush IconOutline { get; init; }
+
+    /// <summary>The note colours, readable on this glass; same order as <see cref="Widgets.NoteTab.Palette"/>.</summary>
+    public required IReadOnlyList<Brush> Notes { get; init; }
     public required Brush TileFill { get; init; }
     public required Brush TileRim { get; init; }
     public required Brush TileHover { get; init; }
@@ -205,6 +208,7 @@ public sealed class GlassBrushes
             Alert = Readable("#FF6B6F"),
             Charging = Readable("#7CD992"),
             IconOutline = Freeze(new SolidColorBrush(WithAlpha(fg, dark ? 0 : 0.55))),
+            Notes = Widgets.NoteTab.Palette.Select(c => Readable(c.ToString(System.Globalization.CultureInfo.InvariantCulture))).ToList(),
             TileFill = Freeze(tileFill),
             TileRim = Freeze(tileRim),
             TileHover = Freeze(new SolidColorBrush(WithAlpha(hoverBase, dark ? 0.20 : 0.10))),
@@ -245,6 +249,11 @@ public static class ThemeResources
         target["Bar.Alert"] = b.Alert;
         target["Bar.Charging"] = b.Charging;
         target["Bar.IconOutline"] = b.IconOutline;
+        for (var i = 0; i < b.Notes.Count; i++)
+        {
+            target[$"Bar.Note{i}"] = b.Notes[i];
+        }
+
         target["Bar.TileFill"] = b.TileFill;
         target["Bar.TileRim"] = b.TileRim;
         target["Bar.TileHover"] = b.TileHover;
