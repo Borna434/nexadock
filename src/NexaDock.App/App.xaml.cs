@@ -132,6 +132,10 @@ public partial class App : Application
         services.AddSingleton<LogitechBatteryService>();
         services.AddSingleton<SteelSeriesBatteryService>();
         services.AddSingleton<AirPodsBatteryService>();
+        services.AddSingleton<HeadsetBatteryService>();
+        services.AddSingleton<RazerBatteryService>();
+        services.AddSingleton<BluetoothBatteryService>();
+        services.AddSingleton<ControllerBatteryService>();
         services.AddSingleton<NexaDock.Core.Devices.IPeripheralBatteryService, PeripheralBatteries>();
         services.AddSingleton<PulseCenter>();
         services.AddSingleton<WallpaperAccent>();
@@ -170,6 +174,7 @@ public partial class App : Application
         services.AddSingleton<IWindowTracker, Win32WindowTracker>();
         services.AddSingleton<IShellCommands, ShellCommands>();
         services.AddSingleton<ISystemMonitor, SystemMonitor>();
+        services.AddSingleton<IGpuMonitor, GpuMonitor>();
         services.AddSingleton<IWeatherService, OpenMeteoWeatherService>();
         services.AddSingleton<IMediaService, WinRtMediaService>();
         services.AddSingleton<IThumbnailService, DwmThumbnailService>();

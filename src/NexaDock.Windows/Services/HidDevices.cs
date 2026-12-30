@@ -8,13 +8,17 @@ using Microsoft.Win32.SafeHandles;
 namespace NexaDock.Windows.Services;
 
 /// <summary>A HID top-level collection: its path and report sizes.</summary>
-internal sealed record HidInterface(string Path, ushort UsagePage, ushort Usage, int InputLength, int OutputLength);
+internal sealed record HidInterface(string Path, ushort UsagePage, ushort Usage, int InputLength, int OutputLength, int FeatureLength = 0);
 
 /// <summary>Plain Win32 HID access (SetupAPI + hid.dll), shared by the peripheral battery readers.</summary>
 internal static class HidDevices
 {
     /// <summary>HID collections whose path contains <paramref name="vendorTag"/> (e.g. "vid_046d").</summary>
-    public static List<HidInterface> Enumerate(string vendorTag)
+    public static List<HidInterface> Enumerate(string vendorTag) =>
+        Enumerate(path => path.Contains(vendorTag, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>HID collections whose path passes <paramref name="wanted"/>; the others are not opened.</summary>
+    public static List<HidInterface> Enumerate(Func<string, bool> wanted)
     {
         var result = new List<HidInterface>();
         HidD_GetHidGuid(out var guid);
@@ -42,7 +46,7 @@ internal static class HidDevices
                 }
 
                 var path = Marshal.PtrToStringUni(detail + 4);
-                if (path is null || !path.Contains(vendorTag, StringComparison.OrdinalIgnoreCase))
+                if (path is null || !wanted(path))
                 {
                     continue;
                 }
@@ -58,7 +62,7 @@ internal static class HidDevices
                 HidD_FreePreparsedData(preparsed);
                 if (ok)
                 {
-                    result.Add(new HidInterface(path, caps.UsagePage, caps.Usage, caps.InputReportByteLength, caps.OutputReportByteLength));
+                    result.Add(new HidInterface(path, caps.UsagePage, caps.Usage, caps.InputReportByteLength, caps.OutputReportByteLength, caps.FeatureReportByteLength));
                 }
             }
         }
@@ -121,6 +125,23 @@ internal static class HidDevices
         }
     }
 
+    /// <summary>Opens a collection for feature reports only, which also works for mice (Windows keeps their input to itself).</summary>
+    public static SafeFileHandle? OpenForFeatures(string path)
+    {
+        var h = CreateFile(path, 0, FILE_SHARE_READ | FILE_SHARE_WRITE, IntPtr.Zero, OPEN_EXISTING, 0, IntPtr.Zero);
+        if (h.IsInvalid)
+        {
+            h.Dispose();
+            return null;
+        }
+
+        return h;
+    }
+
+    public static bool SetFeature(SafeFileHandle device, byte[] report) => HidD_SetFeature(device, report, report.Length);
+
+    public static bool GetFeature(SafeFileHandle device, byte[] report) => HidD_GetFeature(device, report, report.Length);
+
     private const uint GENERIC_READ = 0x80000000;
     private const uint GENERIC_WRITE = 0x40000000;
     private const uint FILE_SHARE_READ = 1;
@@ -162,6 +183,14 @@ internal static class HidDevices
     [DllImport("hid.dll")]
     [return: MarshalAs(UnmanagedType.U1)]
     private static extern bool HidD_FreePreparsedData(IntPtr preparsed);
+
+    [DllImport("hid.dll")]
+    [return: MarshalAs(UnmanagedType.U1)]
+    private static extern bool HidD_SetFeature(SafeFileHandle device, byte[] report, int length);
+
+    [DllImport("hid.dll")]
+    [return: MarshalAs(UnmanagedType.U1)]
+    private static extern bool HidD_GetFeature(SafeFileHandle device, byte[] report, int length);
 
     [DllImport("hid.dll")]
     private static extern int HidP_GetCaps(IntPtr preparsed, ref HIDP_CAPS caps);

@@ -297,8 +297,20 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
     [ObservableProperty] private bool _clipboardHistory;
     [ObservableProperty] private bool _clipboardHotkey;
     [ObservableProperty] private bool _confirmShutDown;
+    [ObservableProperty] private bool _systemShowCpu;
+    [ObservableProperty] private bool _systemShowMemory;
+    [ObservableProperty] private bool _systemShowGpu;
+    [ObservableProperty] private bool _systemShowGpuTemperature;
 
     partial void OnConfirmShutDownChanged(bool value) => Apply(s => s with { ConfirmShutDown = value });
+
+    partial void OnSystemShowCpuChanged(bool value) => Apply(s => s with { SystemShowCpu = value });
+
+    partial void OnSystemShowMemoryChanged(bool value) => Apply(s => s with { SystemShowMemory = value });
+
+    partial void OnSystemShowGpuChanged(bool value) => Apply(s => s with { SystemShowGpu = value });
+
+    partial void OnSystemShowGpuTemperatureChanged(bool value) => Apply(s => s with { SystemShowGpuTemperature = value });
 
     partial void OnClipboardHistoryChanged(bool value) => Apply(s => s with { ClipboardHistory = value });
 
@@ -806,6 +818,10 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
             ReplaceTaskbar = s.ReplaceTaskbar;
             HideInFullscreen = s.HideInFullscreen;
             ConfirmShutDown = s.ConfirmShutDown;
+            SystemShowCpu = s.SystemShowCpu;
+            SystemShowMemory = s.SystemShowMemory;
+            SystemShowGpu = s.SystemShowGpu;
+            SystemShowGpuTemperature = s.SystemShowGpuTemperature;
             ShowOnAllDisplays = s.ShowOnAllDisplays;
             LaunchAtStartup = s.LaunchAtStartup;
             PulseEnabled = s.PulseEnabled;

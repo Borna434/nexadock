@@ -621,7 +621,7 @@ public sealed partial class BrightnessWidget : WidgetViewModel
 public sealed record DeviceBatteryRow(string Glyph, string Name, double Percent, string PercentText, string Detail, bool IsLow, bool IsCharging, bool IsAsleep, bool IsEarbuds = false);
 
 /// <summary>
-/// Battery of wireless peripherals (Logitech mice over HID++, SteelSeries Arctis 7+ headsets, AirPods),
+/// Battery of wireless peripherals (mice, headsets, AirPods, controllers and other Bluetooth devices),
 /// read without vendor software. The tile shows every device as a small icon + percentage pair.
 /// Reads run in the background: every 3 minutes once something answers, every 8 seconds for a
 /// while when nothing does (the mouse may be waking up), then once a minute.
@@ -741,6 +741,7 @@ public sealed partial class DeviceBatteryWidget : WidgetViewModel
         PeripheralKind.Keyboard => 0xE765,
         PeripheralKind.Headset => 0xE7F6,
         PeripheralKind.Earbuds => 0xF4C0,
+        PeripheralKind.Controller => 0xE7FC,
         PeripheralKind.Other => 0xE83F,
         _ => 0xE962,
     });

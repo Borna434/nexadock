@@ -8,6 +8,7 @@ public enum PeripheralKind
     Mouse,
     Headset,
     Earbuds,
+    Controller,
 }
 
 /// <param name="Percent">0–100.</param>

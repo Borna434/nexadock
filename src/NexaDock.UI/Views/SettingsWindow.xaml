@@ -290,7 +290,7 @@
             </TabItem>
 
             <!-- ======================================================== Widgets & profiles -->
-            <TabItem Header="{l:Loc settings.tab.widgets}">
+            <TabItem Header="{l:Loc settings.tab.widgets}" Tag="widgets">
                 <ScrollViewer Style="{StaticResource Page}">
                     <StackPanel>
                         <TextBlock Text="{l:Loc settings.tab.widgets}" Style="{StaticResource SectionTitle}" Margin="0,4,0,8" />
@@ -322,6 +322,29 @@
                                 </StackPanel>
                                 <CheckBox Grid.Column="1" Style="{StaticResource Toggle}" IsChecked="{Binding PulseEnabled}" AutomationProperties.Name="{l:Loc widgets.pulse}" />
                             </Grid>
+                        </Border>
+
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel>
+                                <TextBlock Text="{l:Loc widgets.system}" Style="{StaticResource Label}" />
+                                <TextBlock Text="{l:Loc widgets.systemHint}" Style="{StaticResource Hint}" />
+                                <Grid Margin="0,10,0,0">
+                                    <TextBlock Text="{l:Loc system.processor}" Style="{StaticResource Label}" VerticalAlignment="Center" />
+                                    <CheckBox Style="{StaticResource Toggle}" HorizontalAlignment="Right" IsChecked="{Binding SystemShowCpu}" AutomationProperties.Name="{l:Loc system.processor}" />
+                                </Grid>
+                                <Grid Margin="0,10,0,0">
+                                    <TextBlock Text="{l:Loc system.memory}" Style="{StaticResource Label}" VerticalAlignment="Center" />
+                                    <CheckBox Style="{StaticResource Toggle}" HorizontalAlignment="Right" IsChecked="{Binding SystemShowMemory}" AutomationProperties.Name="{l:Loc system.memory}" />
+                                </Grid>
+                                <Grid Margin="0,10,0,0">
+                                    <TextBlock Text="{l:Loc system.graphics}" Style="{StaticResource Label}" VerticalAlignment="Center" />
+                                    <CheckBox Style="{StaticResource Toggle}" HorizontalAlignment="Right" IsChecked="{Binding SystemShowGpu}" AutomationProperties.Name="{l:Loc system.graphics}" />
+                                </Grid>
+                                <Grid Margin="0,10,0,0">
+                                    <TextBlock Text="{l:Loc system.graphicsTemperature}" Style="{StaticResource Label}" VerticalAlignment="Center" />
+                                    <CheckBox Style="{StaticResource Toggle}" HorizontalAlignment="Right" IsChecked="{Binding SystemShowGpuTemperature}" AutomationProperties.Name="{l:Loc system.graphicsTemperature}" />
+                                </Grid>
+                            </StackPanel>
                         </Border>
 
                         <Border Style="{StaticResource Card}">

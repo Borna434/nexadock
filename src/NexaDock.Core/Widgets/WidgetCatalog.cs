@@ -86,8 +86,8 @@ public static class WidgetCatalog
             "Your next calendar event (Google Calendar or any iCal link); the card shows the coming week.", Glyph(0xE8BF)),
         new(WidgetTypes.DayProgress, "Day Progress", WidgetCategory.Clocks,
             "How much of today, the week and the year is behind you.", Glyph(0xE916)),
-        new(WidgetTypes.System, "CPU & Memory", WidgetCategory.System,
-            "Processor and memory load as rings; opens the busiest apps.", Glyph(0xE9D9)),
+        new(WidgetTypes.System, "CPU, GPU & Memory", WidgetCategory.System,
+            "Processor, memory and graphics card load as rings, and the card's temperature; opens the busiest apps.", Glyph(0xE9D9)),
         new(WidgetTypes.ControlCenter, "Control Center", WidgetCategory.System,
             "Network, sound and battery icons, each with its own panel: Wi-Fi, output and app mixer, power mode.", Glyph(0xE713)),
         new(WidgetTypes.NowPlaying, "Now Playing", WidgetCategory.Media,
@@ -139,7 +139,7 @@ public static class WidgetCatalog
         new(WidgetTypes.Power, "Shut Down", WidgetCategory.System,
             "A small power button at the left end that shuts the computer down. It asks first, unless you turn that off in Settings.", Glyph(0xE7E8)),
         new(WidgetTypes.DeviceBattery, "Device Battery", WidgetCategory.System,
-            "Battery of your Logitech wireless mouse, SteelSeries Arctis 7+ headset and AirPods, read straight from the devices: no Logitech, SteelSeries or Apple software needed.", Glyph(0xE962)),
+            "Battery of wireless mice, headsets, controllers and other Bluetooth devices, without the makers' software.", Glyph(0xE962)),
 
         // AI
         new(WidgetTypes.Claude, "Claude", WidgetCategory.AI,

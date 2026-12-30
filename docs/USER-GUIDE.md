@@ -42,6 +42,27 @@ replace the Windows taskbar and whether to start with Windows. You can change al
 
 In a full-screen game or video both shortcuts are off, so the keys go to the game.
 
+### CPU, GPU & Memory
+
+Settings › **Widgets** (or the gear in the widget's card) sets what the tile shows: processor, memory,
+graphics card, graphics card temperature. The card always shows everything. The processor temperature
+is missing on purpose: Windows does not give it to apps without a special driver.
+
+### Which devices show their battery
+
+Add **Device Battery** in Settings › Widgets › **Manage widgets…**. It finds:
+
+- any connected Bluetooth device with a percentage in Windows Settings › **Bluetooth & devices**
+- Logitech wireless mice, keyboards and headsets that support its HID++ battery reading
+- Razer wireless mice
+- SteelSeries Arctis 1, 7, 7+, 7P, 7X, Nova 3, Nova 5, Nova 7 and Nova Pro Wireless
+- HyperX Cloud II, Cloud III S, Cloud Alpha, Cloud Alpha 2 (Wireless versions) and Cloud Flight
+- Corsair Void wireless headsets
+- AirPods 1–3, Pro and Pro 2; Xbox-compatible wireless controllers (roughly)
+
+Other devices with their own USB dongle need code per model; PlayStation controllers do not tell
+Windows their level.
+
 ## 3. Pulse: when the bar asks for attention
 
 A tile glows when something needs you: low battery, a full disk, a busy CPU, a meeting in

@@ -69,7 +69,8 @@
 - [x] **Accent from the wallpaper**
 - [x] **System icons** with their own Windows flyouts; wheel for volume
 - [x] Automatic releases from version tags; in-app updates verified with SHA-256
-- [x] **Device Battery:** AirPods (left, right, case) from their Bluetooth LE broadcast (0.10.2). Arctis 7+ headsets read from the dongle (0.10.1), shown next to the mouse. Logitech wireless devices read over HID++ (receiver or cable), no
+- [x] **CPU, GPU & Memory:** graphics card load and temperature; the user picks what the bar shows (0.12.0)
+- [x] **Device Battery:** any Bluetooth device whose level Windows knows, Xbox controllers, more SteelSeries, HyperX and Corsair Void headsets, Razer mice (0.12.0). AirPods (left, right, case) from their Bluetooth LE broadcast (0.10.2). Arctis 7+ headsets read from the dongle (0.10.1), shown next to the mouse. Logitech wireless devices read over HID++ (receiver or cable), no
       Logitech software; keeps the last reading while the mouse sleeps
 
 ## Phase 5: Polish and distribution

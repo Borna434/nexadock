@@ -172,6 +172,15 @@ public sealed record DockSettings
     // ---- Widgets & profiles -----------------------------------------------------------------
     public string WeatherCity { get; init; } = string.Empty;
 
+    /// <summary>What the CPU, GPU &amp; Memory tile shows on the bar; its card always shows everything.</summary>
+    public bool SystemShowCpu { get; init; } = true;
+
+    public bool SystemShowMemory { get; init; } = true;
+
+    public bool SystemShowGpu { get; init; }
+
+    public bool SystemShowGpuTemperature { get; init; }
+
     public int FocusMinutes { get; init; } = 25;
 
     public int ShortBreakMinutes { get; init; } = 5;
@@ -241,6 +250,10 @@ public sealed record DockSettings
         && TaskbarStateBeforeReplace == other.TaskbarStateBeforeReplace
         && PulseEnabled == other.PulseEnabled
         && string.Equals(WeatherCity, other.WeatherCity, StringComparison.Ordinal)
+        && SystemShowCpu == other.SystemShowCpu
+        && SystemShowMemory == other.SystemShowMemory
+        && SystemShowGpu == other.SystemShowGpu
+        && SystemShowGpuTemperature == other.SystemShowGpuTemperature
         && FocusMinutes == other.FocusMinutes
         && ShortBreakMinutes == other.ShortBreakMinutes
         && LongBreakMinutes == other.LongBreakMinutes

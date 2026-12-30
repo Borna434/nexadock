@@ -337,25 +337,48 @@
 
     <!-- CPU & memory ========================================================================= -->
     <DataTemplate x:Key="SystemWidget.Tile" DataType="{x:Type w:SystemWidget}">
-        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-            <Grid Width="30" Height="30" ToolTip="{l:Loc system.processor}">
-                <c:RingGauge Value="{Binding Cpu}" StrokeThickness="3" Track="{DynamicResource Bar.Track}" Fill="{DynamicResource Bar.Accent}" />
-                <TextBlock Text="{Binding Cpu, StringFormat={}{0:0}}" Style="{StaticResource Bar.Text}" FontSize="9.5" FontWeight="SemiBold"
-                           HorizontalAlignment="Center" VerticalAlignment="Center" />
-            </Grid>
-            <StackPanel Margin="6,0,10,0" VerticalAlignment="Center">
-                <TextBlock Text="{l:Loc system.cpu}" Style="{StaticResource Bar.SubText}" />
-                <TextBlock Text="{Binding CpuText}" Style="{StaticResource Bar.Text}" FontWeight="SemiBold" FontSize="12" />
+        <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="-5,0">
+            <StackPanel Orientation="Horizontal" Margin="5,0" ToolTip="{l:Loc system.processor}" Visibility="{Binding ShowCpu, Converter={StaticResource BoolToVisibility}}">
+                <Grid Width="30" Height="30" Margin="0,0,6,0">
+                    <c:RingGauge Value="{Binding Cpu}" StrokeThickness="3" Track="{DynamicResource Bar.Track}" Fill="{DynamicResource Bar.Accent}" />
+                    <TextBlock Text="{Binding Cpu, StringFormat={}{0:0}}" Style="{StaticResource Bar.Text}" FontSize="9.5" FontWeight="SemiBold"
+                               HorizontalAlignment="Center" VerticalAlignment="Center" />
+                </Grid>
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="{l:Loc system.cpu}" Style="{StaticResource Bar.SubText}" />
+                    <TextBlock Text="{Binding CpuText}" Style="{StaticResource Bar.Text}" FontWeight="SemiBold" FontSize="12" />
+                </StackPanel>
             </StackPanel>
-            <Grid Width="30" Height="30" ToolTip="{l:Loc system.memory}">
-                <c:RingGauge Value="{Binding Memory}" StrokeThickness="3" Track="{DynamicResource Bar.Track}" Fill="{DynamicResource Bar.Good}" />
-                <TextBlock Text="{Binding Memory, StringFormat={}{0:0}}" Style="{StaticResource Bar.Text}" FontSize="9.5" FontWeight="SemiBold"
-                           HorizontalAlignment="Center" VerticalAlignment="Center" />
-            </Grid>
-            <StackPanel Margin="6,0,0,0" VerticalAlignment="Center">
-                <TextBlock Text="{l:Loc system.ram}" Style="{StaticResource Bar.SubText}" />
-                <TextBlock Text="{Binding MemoryText}" Style="{StaticResource Bar.Text}" FontWeight="SemiBold" FontSize="12" />
+            <StackPanel Orientation="Horizontal" Margin="5,0" ToolTip="{l:Loc system.graphics}" Visibility="{Binding ShowGpu, Converter={StaticResource BoolToVisibility}}">
+                <Grid Width="30" Height="30" Margin="0,0,6,0">
+                    <c:RingGauge Value="{Binding Gpu}" StrokeThickness="3" Track="{DynamicResource Bar.Track}" Fill="{DynamicResource Bar.Warning}" />
+                    <TextBlock Text="{Binding Gpu, StringFormat={}{0:0}}" Style="{StaticResource Bar.Text}" FontSize="9.5" FontWeight="SemiBold"
+                               HorizontalAlignment="Center" VerticalAlignment="Center" />
+                </Grid>
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="{l:Loc system.gpu}" Style="{StaticResource Bar.SubText}" />
+                    <TextBlock Text="{Binding GpuText}" Style="{StaticResource Bar.Text}" FontWeight="SemiBold" FontSize="12" />
+                </StackPanel>
             </StackPanel>
+            <StackPanel Orientation="Horizontal" Margin="5,0" ToolTip="{l:Loc system.graphicsTemperature}" Visibility="{Binding ShowGpuTemperature, Converter={StaticResource BoolToVisibility}}">
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="GPU °C" Style="{StaticResource Bar.SubText}" />
+                    <TextBlock Text="{Binding GpuTemperature}" Style="{StaticResource Bar.Text}" FontWeight="SemiBold" FontSize="12" />
+                </StackPanel>
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Margin="5,0" ToolTip="{l:Loc system.memory}" Visibility="{Binding ShowMemory, Converter={StaticResource BoolToVisibility}}">
+                <Grid Width="30" Height="30" Margin="0,0,6,0">
+                    <c:RingGauge Value="{Binding Memory}" StrokeThickness="3" Track="{DynamicResource Bar.Track}" Fill="{DynamicResource Bar.Good}" />
+                    <TextBlock Text="{Binding Memory, StringFormat={}{0:0}}" Style="{StaticResource Bar.Text}" FontSize="9.5" FontWeight="SemiBold"
+                               HorizontalAlignment="Center" VerticalAlignment="Center" />
+                </Grid>
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="{l:Loc system.ram}" Style="{StaticResource Bar.SubText}" />
+                    <TextBlock Text="{Binding MemoryText}" Style="{StaticResource Bar.Text}" FontWeight="SemiBold" FontSize="12" />
+                </StackPanel>
+            </StackPanel>
+            <TextBlock Text="{Binding EmptyGlyph}" FontFamily="{StaticResource IconFont}" FontSize="16" Foreground="{DynamicResource Bar.Foreground}" Margin="5,0"
+                       VerticalAlignment="Center" Visibility="{Binding ShowsNothing, Converter={StaticResource BoolToVisibility}}" />
         </StackPanel>
     </DataTemplate>
 
@@ -368,11 +391,7 @@
 
     <DataTemplate x:Key="SystemWidget.Card" DataType="{x:Type w:SystemWidget}">
         <StackPanel Width="290">
-            <Grid Margin="0,0,0,14">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition />
-                    <ColumnDefinition />
-                </Grid.ColumnDefinitions>
+            <UniformGrid Rows="1" Margin="0,0,0,14">
                 <StackPanel HorizontalAlignment="Center">
                     <Grid Width="78" Height="78">
                         <c:RingGauge Value="{Binding Cpu}" StrokeThickness="7" Track="{DynamicResource Bar.Track}" Fill="{DynamicResource Bar.Accent}" />
@@ -380,14 +399,21 @@
                     </Grid>
                     <TextBlock Text="{l:Loc system.processor}" Style="{StaticResource Card.Label}" HorizontalAlignment="Center" Margin="0,6,0,0" />
                 </StackPanel>
-                <StackPanel Grid.Column="1" HorizontalAlignment="Center">
+                <StackPanel HorizontalAlignment="Center" Visibility="{Binding HasGpu, Converter={StaticResource BoolToVisibility}}">
+                    <Grid Width="78" Height="78">
+                        <c:RingGauge Value="{Binding Gpu}" StrokeThickness="7" Track="{DynamicResource Bar.Track}" Fill="{DynamicResource Bar.Warning}" />
+                        <TextBlock Text="{Binding GpuText}" Style="{StaticResource Card.Title}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Grid>
+                    <TextBlock Text="{Binding GpuDetail}" Style="{StaticResource Card.Label}" HorizontalAlignment="Center" Margin="0,6,0,0" />
+                </StackPanel>
+                <StackPanel HorizontalAlignment="Center">
                     <Grid Width="78" Height="78">
                         <c:RingGauge Value="{Binding Memory}" StrokeThickness="7" Track="{DynamicResource Bar.Track}" Fill="{DynamicResource Bar.Good}" />
                         <TextBlock Text="{Binding MemoryText}" Style="{StaticResource Card.Title}" HorizontalAlignment="Center" VerticalAlignment="Center" />
                     </Grid>
                     <TextBlock Text="{Binding MemoryDetail}" Style="{StaticResource Card.Label}" HorizontalAlignment="Center" Margin="0,6,0,0" />
                 </StackPanel>
-            </Grid>
+            </UniformGrid>
             <TextBlock Text="{l:Loc system.busyCpu}" Style="{StaticResource Card.Label}" FontWeight="SemiBold" Margin="0,0,0,2" />
             <ItemsControl ItemsSource="{Binding TopCpu}" ItemTemplate="{StaticResource ProcessRow}" />
             <TextBlock Text="{l:Loc system.collecting}" Margin="0,2,0,0">
@@ -406,7 +432,11 @@
             <ItemsControl ItemsSource="{Binding TopMemory}" ItemTemplate="{StaticResource ProcessRow}" />
             <Grid Margin="0,12,0,0">
                 <TextBlock Text="{Binding Uptime}" Style="{StaticResource Card.Label}" VerticalAlignment="Center" />
-                <Button Style="{StaticResource Card.Button}" Content="{l:Loc system.taskManager}" HorizontalAlignment="Right" Command="{Binding OpenTaskManagerCommand}" />
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                    <Button Style="{StaticResource Bar.GlyphButton}" Content="{Binding GearGlyph}" Command="{Binding ChooseCommand}" Width="28" Height="28" FontSize="13" Margin="0,0,8,0"
+                            ToolTip="{l:Loc system.choose}" AutomationProperties.Name="{l:Loc system.choose}" />
+                    <Button Style="{StaticResource Card.Button}" Content="{l:Loc system.taskManager}" Command="{Binding OpenTaskManagerCommand}" />
+                </StackPanel>
             </Grid>
         </StackPanel>
     </DataTemplate>

@@ -389,6 +389,34 @@ public sealed record SystemSnapshot(
 
 public sealed record PowerStatus(bool HasBattery, int Percent, bool IsCharging);
 
+/// <param name="LoadPercent">Percent, or null until two samples were taken.</param>
+/// <param name="Temperature">°C, or null when the driver does not report one.</param>
+public sealed record GpuSnapshot(bool IsAvailable, double? LoadPercent, double? Temperature)
+{
+    public static GpuSnapshot None { get; } = new(false, null, null);
+
+    /// <summary>Busiest engine between two samples of running times (100 ns units), 0–100.</summary>
+    public static double Load(IReadOnlyList<long> before, IReadOnlyList<long> now, long elapsedMs)
+    {
+        var most = 0L;
+        for (var i = 0; i < now.Count; i++)
+        {
+            most = Math.Max(most, now[i] - before[i]);
+        }
+
+        return Math.Clamp(100.0 * most / (elapsedMs * 10_000.0), 0, 100);
+    }
+
+    /// <summary>From tenths of a degree; 0 means not reported, and anything outside a believable range is dropped.</summary>
+    public static double? Celsius(uint tenths) => tenths is > 0 and < 1500 ? tenths / 10.0 : null;
+}
+
+/// <summary>Load and temperature of the main graphics card.</summary>
+public interface IGpuMonitor
+{
+    GpuSnapshot Sample();
+}
+
 public interface ISystemMonitor
 {
     /// <summary>Samples CPU (since the previous call) and memory.</summary>

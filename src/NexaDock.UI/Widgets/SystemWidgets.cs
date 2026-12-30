@@ -12,17 +12,26 @@ using NexaDock.UI.Services;
 
 namespace NexaDock.UI.Widgets;
 
-/// <summary>CPU and memory rings; the card lists the busiest apps.</summary>
+/// <summary>
+/// CPU, graphics card and memory rings. The user picks what the tile shows (Settings › Widgets);
+/// the card always shows everything, with the busiest apps. The graphics card is only read while
+/// something shows it.
+/// </summary>
 public sealed partial class SystemWidget : WidgetViewModel
 {
     private readonly ISystemMonitor _monitor;
+    private readonly IGpuMonitor _gpuMonitor;
     private readonly IShellCommands _shell;
+    private readonly IAppShell _app;
     private readonly DispatcherTimer _timer;
+    private bool _gpuBusy;
 
-    public SystemWidget(WidgetPlacement placement, ISystemMonitor monitor, IShellCommands shell)
+    public SystemWidget(WidgetPlacement placement, ISystemMonitor monitor, IGpuMonitor gpuMonitor, IShellCommands shell, IAppShell app)
         : base(placement)
     {
         _monitor = monitor;
+        _gpuMonitor = gpuMonitor;
+        _app = app;
         _shell = shell;
         _timer = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromSeconds(2) };
         _timer.Tick += (_, _) => { if (!QuietMode.IsActive) Update(); };
@@ -36,6 +45,36 @@ public sealed partial class SystemWidget : WidgetViewModel
     [ObservableProperty] private string _memoryText = "–";
     [ObservableProperty] private string _memoryDetail = string.Empty;
     [ObservableProperty] private string _uptime = string.Empty;
+    [ObservableProperty] private double _gpu;
+    [ObservableProperty] private string _gpuText = "–";
+    [ObservableProperty] private string _gpuTemperature = "–";
+    [ObservableProperty] private string _gpuDetail = Loc.T("system.gpu");
+
+    /// <summary>False when the PC has no graphics card that can be read: the card leaves its ring out.</summary>
+    [ObservableProperty] private bool _hasGpu = true;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowsNothing))]
+    private bool _showCpu = true;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowsNothing))]
+    private bool _showMemory = true;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowsNothing))]
+    private bool _showGpu;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowsNothing))]
+    private bool _showGpuTemperature;
+
+    /// <summary>Everything is switched off: the tile keeps an icon, so the card can still be opened.</summary>
+    public bool ShowsNothing => !ShowCpu && !ShowMemory && !ShowGpu && !ShowGpuTemperature;
+
+    public string EmptyGlyph { get; } = WidgetCatalog.Glyph(0xE9D9);
+
+    public string GearGlyph { get; } = WidgetCatalog.Glyph(0xE713);
 
     public ObservableCollection<ProcessUsage> TopCpu { get; } = [];
 
@@ -45,6 +84,39 @@ public sealed partial class SystemWidget : WidgetViewModel
     {
         _monitor.Sample(); // prime the CPU delta
         _timer.Start();
+        _ = UpdateGpuAsync();
+    }
+
+    public override void ApplySettings(DockSettings settings)
+    {
+        ShowCpu = settings.SystemShowCpu;
+        ShowMemory = settings.SystemShowMemory;
+        ShowGpu = settings.SystemShowGpu;
+        ShowGpuTemperature = settings.SystemShowGpuTemperature;
+    }
+
+    /// <summary>A few milliseconds in the graphics driver, so never on the UI thread.</summary>
+    private async Task UpdateGpuAsync()
+    {
+        if (_gpuBusy || !(IsCardOpen || ShowGpu || ShowGpuTemperature))
+        {
+            return;
+        }
+
+        _gpuBusy = true;
+        try
+        {
+            var s = await Task.Run(_gpuMonitor.Sample);
+            HasGpu = s.IsAvailable;
+            Gpu = s.LoadPercent ?? 0;
+            GpuText = s.LoadPercent is { } load ? $"{load:0}%" : "–";
+            GpuTemperature = s.Temperature is { } t ? $"{t:0}°" : "–";
+            GpuDetail = s.Temperature is { } c ? $"{Loc.T("system.gpu")} · {c:0} °C" : Loc.T("system.gpu");
+        }
+        finally
+        {
+            _gpuBusy = false;
+        }
     }
 
     private void Update()
@@ -57,6 +129,7 @@ public sealed partial class SystemWidget : WidgetViewModel
         MemoryDetail = Loc.F("system.memoryOf", s.MemoryUsedBytes / 1073741824.0, s.MemoryTotalBytes / 1073741824.0);
         Uptime = s.Uptime.TotalDays >= 1 ? Loc.F("system.uptimeDays", (int)s.Uptime.TotalDays, s.Uptime.Hours) : Loc.F("system.uptimeHours", s.Uptime.Hours, s.Uptime.Minutes);
 
+        _ = UpdateGpuAsync();
         if (IsCardOpen)
         {
             Replace(TopCpu, _monitor.TopByCpu(5));
@@ -68,6 +141,7 @@ public sealed partial class SystemWidget : WidgetViewModel
     {
         _monitor.TopByCpu(5); // establish a baseline so the first refresh shows real numbers
         Replace(TopMemory, _monitor.TopByMemory(5));
+        _ = UpdateGpuAsync();
     }
 
     private static void Replace(ObservableCollection<ProcessUsage> target, IReadOnlyList<ProcessUsage> items)
@@ -81,6 +155,13 @@ public sealed partial class SystemWidget : WidgetViewModel
 
     [RelayCommand]
     private void OpenTaskManager() => _shell.OpenTaskManager();
+
+    [RelayCommand]
+    private void Choose()
+    {
+        RequestCloseCard();
+        _app.ShowSettings("widgets");
+    }
 
     public override void Dispose()
     {

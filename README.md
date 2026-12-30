@@ -52,7 +52,7 @@ without updates, and does not ask again for that version in that folder.
   | Clock | Time and date (12/24 h) | Seconds, week number, month calendar with event dots, your agenda |
   | Day Number | Calendar page | Month calendar with navigation |
   | Day Progress | Ring with today's progress | Day, week, month and year progress |
-  | CPU & Memory | Two rings | Busiest apps by CPU and memory, uptime, Task Manager |
+  | CPU, GPU & Memory | Rings for what you choose: CPU, memory, graphics card, its temperature | All three rings, busiest apps by CPU and memory, uptime, Task Manager |
   | Weather | Icon and temperature | Conditions, feels-like, humidity, wind, 4-day forecast |
   | Now Playing | Cover art, title, play/pause | Large art, progress, previous/play/next |
   | Control Center | Network, sound, battery or power | Each icon opens its own panel: Wi-Fi networks and connections, output device and app mixer, battery and power mode; scroll for volume; the gear opens Quick Settings, the bell notifications |
@@ -73,7 +73,7 @@ without updates, and does not ask again for that version in that folder.
   | **Keyboard Layout** | Current layout (HR, EN…); click to switch | — |
   | **Quick Toggles** | Wi-Fi and Bluetooth on/off, Quick Settings | — |
   | **Brightness** | Level; scroll the mouse wheel to change it | Slider per display (laptop panel or DDC/CI monitor) |
-  | **Device Battery** | Battery % of a Logitech wireless mouse, a SteelSeries Arctis 7+ headset and AirPods side by side, ⚡ while charging, red when low | Every device found, Check now; AirPods left/right/case; works without Logitech, SteelSeries or Apple software |
+  | **Device Battery** | Battery % of wireless mice, headsets, controllers and other Bluetooth devices side by side, ⚡ while charging, red when low | Every device found, Check now; AirPods left/right/case; works without the makers' software ([supported devices](docs/USER-GUIDE.md#which-devices-show-their-battery)) |
   | **Claude** | Tokens in the current 5-hour session and time until it resets | Session details, today, 7-day chart, models |
   | **Notification Icons** | Pinned icons of background apps (Discord, Steam…) and a ^ button | Every icon; click and right-click go to the app; choose which are pinned |
   | **Up Next** | Your next calendar event and when it starts | The coming week in calendar colours |

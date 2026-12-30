@@ -40,6 +40,27 @@ programske trake i pokretanje s Windowsima. Sve to možeš kasnije promijeniti.
 
 U igri ili videu preko cijelog zaslona oba su prečaca isključena, pa tipke idu igri.
 
+### CPU, GPU i memorija
+
+Postavke › **Widgeti** (ili zupčanik u kartici widgeta) određuju što pločica prikazuje: procesor,
+memoriju, grafičku karticu i njezinu temperaturu. Kartica uvijek prikazuje sve. Temperature procesora
+namjerno nema: Windows je ne daje aplikacijama bez posebnog upravljačkog programa.
+
+### Koji uređaji prikazuju bateriju
+
+Dodaj **Baterije uređaja** u Postavke › Widgeti › **Upravljaj widgetima…**. Prepoznaje:
+
+- svaki povezani Bluetooth uređaj uz koji Windows u **Bluetooth i uređaji** piše postotak
+- Logitech bežične miševe, tipkovnice i slušalice koji podržavaju HID++ očitanje baterije
+- Razer bežične miševe
+- SteelSeries Arctis 1, 7, 7+, 7P, 7X, Nova 3, Nova 5, Nova 7 i Nova Pro Wireless
+- HyperX Cloud II, Cloud III S, Cloud Alpha, Cloud Alpha 2 (bežične verzije) i Cloud Flight
+- Corsair Void bežične slušalice
+- AirPods 1–3, Pro i Pro 2; bežične kontrolere kompatibilne s Xboxom (otprilike)
+
+Ostali uređaji s vlastitim USB prijemnikom trebaju kod za svaki model, a PlayStation kontroleri
+Windowsu ne javljaju razinu.
+
 ## 3. Pulse: kad traka traži pažnju
 
 Pločica zasvijetli kad nešto treba tebe: slaba baterija, pun disk, zauzet procesor, sastanak za
