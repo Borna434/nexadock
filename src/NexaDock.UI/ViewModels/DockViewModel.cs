@@ -242,7 +242,7 @@ public sealed partial class DockViewModel : ObservableObject, IDisposable
     private void HideDock() => _shell.HideDock();
 
     [RelayCommand]
-    private void Exit() => _shell.Exit();
+    private void Exit() => _shell.Exit(ExitSource.BarMenu);
 
     private void OnSettingsChanged(object? sender, SettingsChangedEventArgs e)
     {

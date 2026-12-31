@@ -37,6 +37,7 @@ programske trake i pokretanje s Windowsima. Sve to možeš kasnije promijeniti.
 | Pretraživati aplikacije i datoteke | **Alt+Space** |
 | Povijest međuspremnika | **Win+Alt+V** |
 | Promijeniti profil (Posao, Igre…) | Desni klik na traku › **Profil** |
+| Zatvoriti NexaDock | Desni klik na traku › **Zatvori NexaDock**, pa potvrdi. Ponovno ga pokreni iz izbornika Start |
 
 U igri ili videu preko cijelog zaslona oba su prečaca isključena, pa tipke idu igri.
 

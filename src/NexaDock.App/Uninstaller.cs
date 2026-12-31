@@ -90,11 +90,7 @@ public static class Uninstaller
             removeData = answer == MessageBoxResult.Yes;
         }
 
-        if (EventWaitHandle.TryOpenExisting(ProductInfo.ExitEventName, out var exit))
-        {
-            exit.Set();
-            exit.Dispose();
-        }
+        ExitRequest.Send("the uninstaller");
 
         var me = Environment.ProcessId;
         foreach (var other in Process.GetProcessesByName("NexaDock").Where(p => p.Id != me))

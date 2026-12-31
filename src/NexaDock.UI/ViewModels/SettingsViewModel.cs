@@ -382,7 +382,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
 
         Apply(s => s with { BackgroundBlur = value });
         _settings.Flush();
-        _shell.Restart();
+        _shell.Restart(ExitSource.BlurSetting);
     }
     partial void OnUse24HourClockChanged(bool value) => Apply(s => s with { Use24HourClock = value });
     partial void OnReplaceTaskbarChanged(bool value) => Apply(s => s with { ReplaceTaskbar = value });
@@ -546,7 +546,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
 
         _settings.Update(_ => contents.Settings);
         _settings.Flush();
-        _shell.Restart(); // widgets read their content when they start
+        _shell.Restart(ExitSource.BackupRestored); // widgets read their content when they start
     }
 
     // ---- Pinned apps -----------------------------------------------------------------------------

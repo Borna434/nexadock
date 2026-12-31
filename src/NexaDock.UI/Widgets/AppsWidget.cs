@@ -6,6 +6,7 @@ using CommunityToolkit.Mvvm.Input;
 using NexaDock.Core.Abstractions;
 using NexaDock.Core.Models;
 using NexaDock.UI.Theming;
+using NexaDock.UI.Views;
 
 using NexaDock.UI.Localization;
 
@@ -323,7 +324,7 @@ public sealed partial class AppsWidget : WidgetViewModel
     public IEnumerable<WidgetMenuItem> GetItemMenu(AppItemViewModel item)
     {
         var launchable = item.Shortcut is not null || LaunchableFor(item) is not null;
-        yield return new WidgetMenuItem(item.Windows.Count == 0 ? Loc.F("apps.open", item.Name) : Loc.T("apps.newWindow"), () => Launch(item), launchable);
+        yield return new WidgetMenuItem(item.Windows.Count == 0 ? Loc.F("apps.open", item.Name) : Loc.T("apps.newWindow"), () => Launch(item), launchable, item.Windows.Count == 0 ? MenuGlyphs.Open : MenuGlyphs.NewWindow);
 
         if (item.Shortcut is { } pinned)
         {
@@ -331,7 +332,7 @@ public sealed partial class AppsWidget : WidgetViewModel
             {
                 Shortcuts = s.Shortcuts.Where(x => x.Id != pinned.Id).ToList(),
                 ShortcutsInitialized = true,
-            }));
+            }), Glyph: MenuGlyphs.Unpin);
         }
         else if (LaunchableFor(item) is { } candidate)
         {
@@ -339,7 +340,7 @@ public sealed partial class AppsWidget : WidgetViewModel
             {
                 Shortcuts = s.Shortcuts.Append(DockShortcut.Create(candidate.Name, candidate.Target)).ToList(),
                 ShortcutsInitialized = true,
-            }));
+            }), Glyph: MenuGlyphs.Pin);
         }
 
         if (item.Windows.Count > 0)
@@ -350,7 +351,7 @@ public sealed partial class AppsWidget : WidgetViewModel
                 {
                     _tracker.Close(w.Handle);
                 }
-            });
+            }, Glyph: MenuGlyphs.Close);
         }
     }
 

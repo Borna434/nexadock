@@ -125,7 +125,10 @@ The taskbar is restored in each of these cases:
   `ShowDock`, or `ShowSettings` when started with `--settings`, then exits.
 - **First run:** the default pins (apps that exist on the machine) and the default widget layout
   are seeded, and the 12/24-hour clock is chosen from the culture.
-- **Exit:**
+- **Exit:** every exit names its `ExitSource` in the log ("Exit requested: …"; Windows shutdown and
+  sign-out are logged too). Only a click on "Exit NexaDock" asks first (`ExitRules`, `ConfirmWindow`).
+  `--exit` and the uninstaller also log which program asked. After a crash, forced close or power
+  loss, the next start logs that the previous run did not exit cleanly.
   1. Dispose the tray icon.
   2. Restore the taskbar.
   3. Close the bar, which removes the app bar.

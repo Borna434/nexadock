@@ -171,7 +171,7 @@ public sealed partial class UpdateService : ObservableObject
 
             Process.Start(start);
             _logger.LogInformation("Installing update {Version}; NexaDock restarts.", update.Version);
-            _shell.Exit(); // the script copies the files once this process is gone, then starts it
+            _shell.Exit(ExitSource.Update); // the script copies the files once this process is gone, then starts it
         }
         catch (Exception ex)
         {

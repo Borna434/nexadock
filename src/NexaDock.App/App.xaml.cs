@@ -89,12 +89,14 @@ public partial class App : Application
         if (!isFirst)
         {
             // Another instance is running: ask it to show its bar (or Settings), then leave quietly.
-            var eventName = e.Args.Contains("--exit", StringComparer.OrdinalIgnoreCase)
-                ? ProductInfo.ExitEventName
-                : e.Args.Contains("--settings", StringComparer.OrdinalIgnoreCase)
-                    ? ProductInfo.ShowSettingsEventName
-                    : ProductInfo.ShowDockEventName;
-            if (EventWaitHandle.TryOpenExisting(eventName, out var existing))
+            var eventName = e.Args.Contains("--settings", StringComparer.OrdinalIgnoreCase)
+                ? ProductInfo.ShowSettingsEventName
+                : ProductInfo.ShowDockEventName;
+            if (e.Args.Contains("--exit", StringComparer.OrdinalIgnoreCase))
+            {
+                ExitRequest.Send($"--exit started by {ExitRequest.ParentProcessName()}");
+            }
+            else if (EventWaitHandle.TryOpenExisting(eventName, out var existing))
             {
                 existing.Set();
                 existing.Dispose();
@@ -276,7 +278,7 @@ public partial class App : Application
         _exitSignal = new EventWaitHandle(false, EventResetMode.AutoReset, ProductInfo.ExitEventName);
         _exitSignalRegistration = ThreadPool.RegisterWaitForSingleObject(
             _exitSignal,
-            (_, _) => Dispatcher.BeginInvoke(shell.Exit),
+            (_, _) => Dispatcher.BeginInvoke(() => shell.Exit(ExitSource.OtherProcess)),
             null,
             Timeout.Infinite,
             executeOnlyOnce: true);
@@ -540,6 +542,12 @@ public partial class App : Application
                 hotkey.RegisterClipboard(args.Current.ClipboardHotkey);
             }
         };
+    }
+
+    protected override void OnSessionEnding(SessionEndingCancelEventArgs e)
+    {
+        _host?.Services.GetRequiredService<AppShell>().OnWindowsEnding(e.ReasonSessionEnding);
+        base.OnSessionEnding(e);
     }
 
     protected override void OnExit(ExitEventArgs e)

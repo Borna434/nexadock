@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using NexaDock.Core.Abstractions;
 using NexaDock.UI.Localization;
+using NexaDock.UI.ViewModels;
 using NexaDock.UI.Views;
 using NexaDock.Windows.Services;
 
@@ -123,21 +124,66 @@ public sealed class AppShell : IAppShell
 
     public void ToggleClipboard() => _services.GetRequiredService<LauncherWindow>().Toggle(clipboard: true);
 
-    public void Restart()
+    public void Restart(ExitSource source)
     {
-        _logger.LogInformation("Restart requested.");
+        _logger.LogInformation("Restart requested: {Source}.", source);
         var exe = Environment.ProcessPath;
         if (exe is not null)
         {
             System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(exe, $"--wait-for {Environment.ProcessId}") { UseShellExecute = false });
         }
 
-        Exit();
+        Exit(source);
     }
 
-    public void Exit()
+    private ConfirmWindow? _exitWindow;
+
+    public void Exit(ExitSource source)
     {
-        _logger.LogInformation("Exit requested.");
+        if (!ExitRules.NeedsConfirmation(source))
+        {
+            Quit(source);
+            return;
+        }
+
+        if (_exitWindow is not null)
+        {
+            _exitWindow.TakeFocus(); // asked already
+            return;
+        }
+
+        _logger.LogInformation("Exit asked: {Source}. Waiting for confirmation.", source);
+        _exitWindow = new ConfirmWindow(_services.GetRequiredService<DockViewModel>(), Loc.T("exit.title"), Loc.T("exit.body"), Loc.T("exit.confirm"), Loc.T("exit.cancel"));
+        _exitWindow.Closed += (_, _) =>
+        {
+            var confirmed = _exitWindow.Confirmed;
+            _exitWindow = null;
+            if (confirmed)
+            {
+                Quit(source);
+            }
+            else if (!_quitting)
+            {
+                _logger.LogInformation("Exit cancelled: {Source}.", source);
+            }
+        };
+        _exitWindow.Show();
+        _exitWindow.TakeFocus();
+    }
+
+    private bool _quitting;
+
+    /// <summary>Windows is shutting down, restarting or signing out; WPF closes NexaDock right after this.</summary>
+    public void OnWindowsEnding(ReasonSessionEnding reason)
+    {
+        _logger.LogInformation("Exit requested: Windows ({Reason}).", reason);
+        _quitting = true;
+    }
+
+    private void Quit(ExitSource source)
+    {
+        _logger.LogInformation("Exit requested: {Source}.", source);
+        _quitting = true;
         _settingsWindow?.Close();
         _pickerWindow?.Close();
         Application.Current.Shutdown(0);

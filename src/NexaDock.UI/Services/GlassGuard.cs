@@ -138,6 +138,6 @@ public sealed class GlassGuard
         _settings.Update(s => s with { BackgroundBlur = false });
         _settings.Flush();
         _shell.Notify(Loc.T("glass.autoOff.title"), Loc.T("glass.autoOff.body"));
-        _shell.Restart();
+        _shell.Restart(ExitSource.BlurUnreliable);
     }
 }

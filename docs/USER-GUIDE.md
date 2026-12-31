@@ -39,6 +39,7 @@ replace the Windows taskbar and whether to start with Windows. You can change al
 | Search apps and files | **Alt+Space** |
 | Clipboard history | **Win+Alt+V** |
 | Switch profile (Work, Gaming…) | Right-click the bar › **Profile** |
+| Close NexaDock | Right-click the bar › **Exit NexaDock**, then confirm. Start it again from the Start menu |
 
 In a full-screen game or video both shortcuts are off, so the keys go to the game.
 

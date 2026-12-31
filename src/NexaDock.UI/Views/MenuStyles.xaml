@@ -77,11 +77,15 @@
                         <Border x:Name="Plate" CornerRadius="8" Background="{DynamicResource Bar.HoverFill}" Visibility="Collapsed" />
                         <Grid x:Name="Row" Margin="10,0">
                             <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="20" />
+                                <ColumnDefinition Width="28" />
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
                                 <ColumnDefinition Width="16" />
                             </Grid.ColumnDefinitions>
+                            <!-- Icon is a character of the icon font (MenuGlyphs); a checkmark takes its place. -->
+                            <TextBlock x:Name="Glyph" Text="{Binding Icon, RelativeSource={RelativeSource TemplatedParent}}"
+                                       FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="15"
+                                       Foreground="{DynamicResource Bar.Foreground}" VerticalAlignment="Center" />
                             <TextBlock x:Name="Check" Text="&#xE73E;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="11"
                                        Foreground="{DynamicResource Bar.Accent}" VerticalAlignment="Center" Visibility="Collapsed" />
                             <ContentPresenter Grid.Column="1" ContentSource="Header" RecognizesAccessKey="True" VerticalAlignment="Center" Margin="0,0,16,0">
@@ -112,6 +116,7 @@
                         </Trigger>
                         <Trigger Property="IsChecked" Value="True">
                             <Setter TargetName="Check" Property="Visibility" Value="Visible" />
+                            <Setter TargetName="Glyph" Property="Visibility" Value="Collapsed" />
                         </Trigger>
                         <Trigger Property="HasItems" Value="True">
                             <Setter TargetName="Arrow" Property="Visibility" Value="Visible" />

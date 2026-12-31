@@ -5,6 +5,22 @@ using NexaDock.UI.Theming;
 
 namespace NexaDock.UI.Views;
 
+/// <summary>Icons of the bar's own menus, as characters of Segoe Fluent Icons.</summary>
+public static class MenuGlyphs
+{
+    public const string Open = "\uE8A7";
+    public const string NewWindow = "\uE78B";
+    public const string Pin = "\uE718";
+    public const string Unpin = "\uE77A";
+    public const string Close = "\uE711";
+    public const string Remove = "\uE74D";
+    public const string Profile = "\uE77B";
+    public const string Search = "\uE721";
+    public const string Settings = "\uE713";
+    public const string TaskManager = "\uE9D9";
+    public const string Exit = "\uF3B1";
+}
+
 /// <summary>
 /// The one look of every menu on the bar: its own right-click menus and the menus of background
 /// apps, which keep their texts but not their many different designs.

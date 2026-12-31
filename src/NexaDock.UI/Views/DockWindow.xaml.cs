@@ -1061,7 +1061,7 @@ public partial class DockWindow : Window
         {
             foreach (var item in apps.GetItemMenu(app))
             {
-                menu.Items.Add(Item(item.Header, item.Execute, item.IsEnabled));
+                menu.Items.Add(Item(item.Header, item.Execute, item.IsEnabled, item.Glyph));
             }
 
             menu.Items.Add(new Separator());
@@ -1070,15 +1070,15 @@ public partial class DockWindow : Window
         {
             foreach (var item in widget.GetMenuItems())
             {
-                menu.Items.Add(Item(item.Header, item.Execute, item.IsEnabled));
+                menu.Items.Add(Item(item.Header, item.Execute, item.IsEnabled, item.Glyph));
             }
 
-            menu.Items.Add(Item(Loc.F("menu.remove", Loc.T($"widget.{widget.TypeId}.name")), () => _viewModel.RemoveWidget(widget)));
+            menu.Items.Add(Item(Loc.F("menu.remove", Loc.T($"widget.{widget.TypeId}.name")), () => _viewModel.RemoveWidget(widget), glyph: MenuGlyphs.Remove));
             menu.Items.Add(new Separator());
         }
 
         // Profiles: pick one manually, or let triggers switch automatically.
-        var profiles = new MenuItem { Header = Loc.T("menu.profile") };
+        var profiles = new MenuItem { Header = Loc.T("menu.profile"), Icon = MenuGlyphs.Profile };
         foreach (var p in _viewModel.Profiles)
         {
             var id = p.Id;
@@ -1098,12 +1098,12 @@ public partial class DockWindow : Window
             menu.Items.Add(profiles);
         }
 
-        menu.Items.Add(Item(Loc.T("menu.pinApp"), () => _viewModel.PinAppCommand.Execute(null)));
-        menu.Items.Add(Item(Loc.T("menu.search"), () => _viewModel.OpenLauncherCommand.Execute(null)));
-        menu.Items.Add(Item(Loc.T("menu.settings"), () => _viewModel.OpenSettingsCommand.Execute(null)));
-        menu.Items.Add(Item(Loc.T("menu.taskManager"), OpenTaskManager));
+        menu.Items.Add(Item(Loc.T("menu.pinApp"), () => _viewModel.PinAppCommand.Execute(null), glyph: MenuGlyphs.Pin));
+        menu.Items.Add(Item(Loc.T("menu.search"), () => _viewModel.OpenLauncherCommand.Execute(null), glyph: MenuGlyphs.Search));
+        menu.Items.Add(Item(Loc.T("menu.settings"), () => _viewModel.OpenSettingsCommand.Execute(null), glyph: MenuGlyphs.Settings));
+        menu.Items.Add(Item(Loc.T("menu.taskManager"), OpenTaskManager, glyph: MenuGlyphs.TaskManager));
         menu.Items.Add(new Separator());
-        menu.Items.Add(Item(Loc.T("menu.exit"), () => _viewModel.ExitCommand.Execute(null)));
+        menu.Items.Add(Item(Loc.T("menu.exit"), () => _viewModel.ExitCommand.Execute(null), glyph: MenuGlyphs.Exit));
 
         OpenMenu(menu);
     }
@@ -1230,9 +1230,9 @@ public partial class DockWindow : Window
         }
     }
 
-    private static MenuItem Item(string header, Action action, bool enabled = true)
+    private static MenuItem Item(string header, Action action, bool enabled = true, string? glyph = null)
     {
-        var item = new MenuItem { Header = header, IsEnabled = enabled };
+        var item = new MenuItem { Header = header, IsEnabled = enabled, Icon = glyph };
         item.Click += (_, _) => action();
         return item;
     }

@@ -27,7 +27,7 @@ public sealed class TrayIconService : IDisposable
         _settingsItem = (ToolStripMenuItem)menu.Items.Add("Settings…", null, (_, _) => _shell.ShowSettings());
         _widgetsItem = (ToolStripMenuItem)menu.Items.Add("Widgets…", null, (_, _) => _shell.ShowWidgetPicker());
         menu.Items.Add(new ToolStripSeparator());
-        _exitItem = (ToolStripMenuItem)menu.Items.Add($"Exit {ProductInfo.Name}", null, (_, _) => _shell.Exit());
+        _exitItem = (ToolStripMenuItem)menu.Items.Add($"Exit {ProductInfo.Name}", null, (_, _) => _shell.Exit(ExitSource.TrayIcon));
 
         _icon = new NotifyIcon
         {

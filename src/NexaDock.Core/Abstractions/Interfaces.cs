@@ -726,6 +726,37 @@ public interface IDiagnostics
 /// <summary>A snapshot of what the process uses, for the report and the long-run watch.</summary>
 public sealed record ResourceUsage(long WorkingSetBytes, long PrivateBytes, long ManagedBytes, int Handles, int GdiObjects, int UserObjects, int Threads, TimeSpan Uptime);
 
+/// <summary>What closed NexaDock; the log names it for every exit.</summary>
+public enum ExitSource
+{
+    /// <summary>"Exit NexaDock" in the bar's right-click menu.</summary>
+    BarMenu,
+
+    /// <summary>"Exit NexaDock" in the menu of NexaDock's own tray icon.</summary>
+    TrayIcon,
+
+    /// <summary>Restart after background blur was switched in Settings.</summary>
+    BlurSetting,
+
+    /// <summary>Restart because background blur did not work on this PC.</summary>
+    BlurUnreliable,
+
+    /// <summary>Restart after settings were restored from a backup.</summary>
+    BackupRestored,
+
+    /// <summary>An update is being installed.</summary>
+    Update,
+
+    /// <summary>Another process asked: <c>NexaDock.exe --exit</c> or the uninstaller.</summary>
+    OtherProcess,
+}
+
+public static class ExitRules
+{
+    /// <summary>Only a click can be a mistake; updates, scripts and restarts must never wait for an answer.</summary>
+    public static bool NeedsConfirmation(ExitSource source) => source is ExitSource.BarMenu or ExitSource.TrayIcon;
+}
+
 public interface IAppShell
 {
     void ShowDock();
@@ -745,7 +776,7 @@ public interface IAppShell
     void ToggleClipboard();
 
     /// <summary>Closes NexaDock cleanly and starts it again (after a restore or an update).</summary>
-    void Restart();
+    void Restart(ExitSource source);
 
     /// <param name="display">The secondary display whose bar to edit; null for the main bar.</param>
     void ShowWidgetPicker(string? display = null);
@@ -756,5 +787,6 @@ public interface IAppShell
     /// <summary>Non-blocking informational notification (e.g. a finished timer).</summary>
     void Notify(string title, string message);
 
-    void Exit();
+    /// <summary>Closes NexaDock; asks first when <see cref="ExitRules.NeedsConfirmation"/> says so.</summary>
+    void Exit(ExitSource source);
 }

@@ -155,7 +155,8 @@ public abstract partial class WidgetViewModel : ObservableObject, IDisposable
     public virtual void Dispose() => GC.SuppressFinalize(this);
 }
 
-public sealed record WidgetMenuItem(string Header, Action Execute, bool IsEnabled = true);
+/// <param name="Glyph">A <see cref="Views.MenuGlyphs"/> icon in front of the text.</param>
+public sealed record WidgetMenuItem(string Header, Action Execute, bool IsEnabled = true, string? Glyph = null);
 
 /// <summary>Creates widget view models with their services resolved from DI.</summary>
 public sealed class WidgetFactory(IServiceProvider services)

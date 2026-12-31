@@ -74,6 +74,7 @@
 - [x] **AI Usage** for Claude, ChatGPT, GitHub Copilot, Cursor and Grok (0.13.0)
 - [x] **One look for every menu:** background apps' menus open in the bar's own style (0.13.0)
 - [x] **Internet speed test** in the Network Activity card, on request only (0.13.0)
+- [x] **Menu icons**, a question before Exit, and the cause of every exit in the log (0.14.0)
 - [x] **Device Battery:** any Bluetooth device whose level Windows knows, Xbox controllers, more SteelSeries, HyperX and Corsair Void headsets, Razer mice (0.12.0). AirPods (left, right, case) from their Bluetooth LE broadcast (0.10.2). Arctis 7+ headsets read from the dongle (0.10.1), shown next to the mouse. Logitech wireless devices read over HID++ (receiver or cable), no
       Logitech software; keeps the last reading while the mouse sleeps
 
